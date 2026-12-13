@@ -69,6 +69,12 @@ class TeslaMateClient:
         self.hass = hass
         self.api_url = (config.get(CONF_API_URL) or "").rstrip("/")
         self.base_url = (config.get(CONF_BASE_URL) or "").rstrip("/")
+        # TeslaMate 的 LiveView session 会编码请求 host；本机回环地址用 localhost
+        # 才能与内部校验一致（127.0.0.1 会导致 phx_join 返回 stale）。
+        if self.base_url.startswith("http://127.0.0.1"):
+            self.base_url = "http://localhost" + self.base_url[len("http://127.0.0.1"):]
+        elif self.base_url.startswith("https://127.0.0.1"):
+            self.base_url = "https://localhost" + self.base_url[len("https://127.0.0.1"):]
         self.api_user = config.get(CONF_API_USERNAME) or ""
         self.api_pass = config.get(CONF_API_PASSWORD) or ""
         self.user = config.get(CONF_USERNAME) or ""

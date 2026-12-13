@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.31";
+const CARD_JS_VERSION = "1.2.33";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -33,8 +33,11 @@ function iconMarkup(name, slotted) {
   return slotted ? `<span slot="icon">${svg}</span>` : svg;
 }
 
+// 直接取 ISO 字符串里的日期/时间，避免用浏览器本地时区解析导致跨天误判
 function fmtDay(value) {
   if (!value) return "-";
+  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日`;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
@@ -42,6 +45,8 @@ function fmtDay(value) {
 
 function fmtTime(value) {
   if (!value) return "-";
+  const m = String(value).match(/T(\d{2}):(\d{2})/);
+  if (m) return `${m[1]}:${m[2]}`;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -50,7 +55,13 @@ function fmtTime(value) {
 function fmtDayRange(start, end) {
   const s = fmtDay(start);
   const e = fmtDay(end);
-  return s === e ? s : `${s} – ${e}`;
+  if (s === e) return s;
+  // 跨天：同年只显示月日差异，避免整行过长被截断
+  const sm = String(start || "").slice(0, 10);
+  const em = String(end || "").slice(0, 10);
+  const sameYear = sm.slice(0, 4) === em.slice(0, 4);
+  const shortEnd = sameYear ? `${Number(em.slice(5, 7))}月${Number(em.slice(8, 10))}日` : e;
+  return `${s} → ${shortEnd}`;
 }
 
 function fmtDuration(min) {
@@ -86,17 +97,19 @@ function ensureStyle() {
 .tmcc-x{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:18px;line-height:1}
 .tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:10px 12px 12px;display:flex;flex-direction:column;gap:11px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
-.tmcc-card{flex:none;background:var(--card-background-color,#fff);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
-.tmcc-card-t{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
-.tmcc-card-t svg{width:17px;height:17px;flex:none;color:var(--primary-color)}
+.tmcc-card{flex:none;background:var(--card-background-color,#fff);border:1px solid var(--divider-color);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
+/* 模块标题与内部条目统一从 26px 起排；图标在左侧槽位、加淡色底突出 */
+.tmcc-card-t{position:relative;display:flex;align-items:center;min-height:20px;padding-left:26px;font-size:14px;font-weight:600}
+.tmcc-card-t svg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:20px;height:20px;padding:3px;box-sizing:border-box;border-radius:6px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
 .tmcc-card[hidden]{display:none !important}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
 .tmcc-stat{display:flex;flex-direction:column;gap:3px}
-.tmcc-stat-k{font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px}
-.tmcc-stat-k svg{width:13px;height:13px;flex:none}
-.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word}
+.tmcc-stat-k{position:relative;font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;min-height:16px;padding-left:26px}
+.tmcc-stat-k svg{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:16px;height:16px;padding:2px;box-sizing:border-box;border-radius:5px;background:rgba(var(--primary-color-rgb,33,150,243),.10)}
+.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word;padding-left:26px}
 .tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-stat-sub{display:block;font-size:10px;font-weight:400;color:var(--secondary-text-color);line-height:1.3}
+.tmcc-range-sub{font-size:11px;font-weight:400;color:var(--secondary-text-color)}
 /* 地点：独占整行并换行完整显示 */
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
@@ -149,7 +162,7 @@ function ensureStyle() {
 .tmcc-act{padding:9px 18px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
 .tmcc-act-ghost{background:transparent;color:var(--primary-text-color);border-color:var(--divider-color)}
 .tmcc-act-primary{background:var(--primary-color);color:#fff}
-.tmcc-act:disabled{opacity:.5;cursor:default}
+.tmcc-act:disabled{opacity:.45;cursor:not-allowed}
 
 .tmcc-ed{padding:2px 0;display:flex;flex-direction:column;gap:4px}
 .tmcc-ed-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:10px;border-radius:12px;background:rgba(var(--primary-color-rgb,3,169,244),.10)}
@@ -171,7 +184,7 @@ function ensureStyle() {
   .tmcc-overlay{align-items:flex-end;padding:0}
   .tmcc-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
   /* 手机端：内容自然聚拢、上下留白均衡；内容超出时退回顶部对齐并可滚动 */
-  .tmcc-hd{padding:8px 14px 5px}
+  .tmcc-hd{padding:calc(8px + env(safe-area-inset-top,0px)) 14px 5px}
   .tmcc-rec{margin:0 10px;padding:8px 10px 10px}
   .tmcc-bd{gap:8px;padding:8px 10px 8px;justify-content:flex-start}
   .tmcc-card{padding:9px 12px;gap:7px;border-radius:12px}
@@ -520,6 +533,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
           </div>
 
           <div class="tmcc-card">
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 1-3 2.5s1.3 2.5 3 2.5 3 1 3 2.5-1.3 2.5-3 2.5a3 3 0 0 1-3-1.5M12 6v12"/></svg>
+              <span>充电费用设置</span>
+            </div>
             <div class="tmcc-fld">
               <div class="tmcc-seg" data-mode="total">
                 <div class="tmcc-seg-ind"></div>
@@ -555,7 +572,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         </div>
         <div class="tmcc-ft">
           <button class="tmcc-act tmcc-act-ghost tmcc-cancel">关闭</button>
-          <button class="tmcc-act tmcc-act-primary tmcc-save">保存</button>
+          <button class="tmcc-act tmcc-act-primary tmcc-save" disabled>保存</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -658,6 +675,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const input = overlay.querySelector(".tmcc-in");
     const inunit = overlay.querySelector(".tmcc-inunit");
     const amount = overlay.querySelector(".tmcc-sum-v");
+    const saveBtn = overlay.querySelector(".tmcc-save");
+    let baselineAmount = null; // 上次已保存/初始金额，输入变化且不同才允许保存
+    const syncSaveState = () => {
+      const cur = Number(input.value);
+      const changed = baselineAmount !== null && !Number.isNaN(cur) && Math.abs(cur - baselineAmount) > 0.0001;
+      if (saveBtn.dataset.saved !== "1") saveBtn.disabled = !changed;
+    };
     const detailEl = overlay.querySelector("#tmcc-detail");
     const socEl = overlay.querySelector("#tmcc-soc");
     const statsEl = overlay.querySelector("#tmcc-stats");
@@ -707,6 +731,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       } else {
         input.value = minutes > 0 ? (amt / minutes).toFixed(2) : "0";
       }
+      baselineAmount = Number(input.value);
     };
 
     const update = () => {
@@ -777,7 +802,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const r1 = Number(c.range_end);
       const hasRange = c.range_start !== null && c.range_start !== undefined && !Number.isNaN(r0) && !Number.isNaN(r1);
       if (hasRange) {
-        stats.push(stat("续航里程", ico.route, `${r1.toFixed(0)} km`, false, false, `起始 ${r0.toFixed(0)} km`));
+        stats.push(stat("续航里程", ico.route, `${r1.toFixed(0)} km<span class="tmcc-range-sub">起 ${r0.toFixed(0)}</span>`));
       }
       if (cost > 0 && hasRange && r1 > r0) {
         stats.push(stat("每公里成本", ico.route, `¥${(cost / (r1 - r0)).toFixed(2)}/km`));
@@ -787,6 +812,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       }
       statsEl.innerHTML = stats.join("");
       renderTech();
+      syncSaveState();
     };
 
     // 技术详情按需加载（详情接口数据量大，切换记录时才拉取并缓存）
@@ -886,29 +912,34 @@ class TeslaMateChargeCostCard extends HTMLElement {
       loadTech();
     };
 
-    overlay.querySelector(".tmcc-save").addEventListener("click", async () => {
+    saveBtn.addEventListener("click", async () => {
       const c = currentCharge();
-      const btn = overlay.querySelector(".tmcc-save");
-      btn.disabled = true;
+      if (saveBtn.disabled) return;
+      saveBtn.disabled = true;
       try {
         await this._hass.callService("teslamate_charge_cost", "set_cost", {
           charge_id: c.charge_id,
           mode,
           value: Number(input.value) || 0,
         });
-        // 不关闭弹窗，立即刷新显示（保存成功短暂反馈后恢复按钮）
-        btn.textContent = "已保存";
-        setTimeout(() => { btn.textContent = "保存"; btn.disabled = false; }, 900);
+        // 不关闭弹窗，立即刷新显示（保存成功短暂反馈后由新基线自动禁用按钮）
+        saveBtn.dataset.saved = "1";
+        saveBtn.textContent = "已保存";
         await refreshAfterSave(c.charge_id);
+        setTimeout(() => {
+          saveBtn.textContent = "保存";
+          delete saveBtn.dataset.saved;
+          syncSaveState();
+        }, 900);
       } catch (err) {
         alert("写入失败：" + (err && err.message ? err.message : err));
-        btn.disabled = false;
+        syncSaveState();
       }
     });
     // 初始：总共模式，显示该记录已有费用（无则 0）
     renderCurrent();
     const first = currentCharge();
-    input.value = first && first.cost ? Number(first.cost).toFixed(2) : "0.00";
+    applyAmount(Number(first && first.cost) || 0, mode);
     update();
     loadTech();
   }
