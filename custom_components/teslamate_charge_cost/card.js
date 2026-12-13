@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.24";
+const CARD_JS_VERSION = "1.2.25";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -136,8 +136,8 @@ function ensureStyle() {
 .tmcc-ed-r input[type=checkbox]{width:18px;height:18px;accent-color:var(--primary-color);cursor:pointer}
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
-  .tmcc-panel{width:100%;max-height:100vh;max-height:100dvh;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
-  /* 手机端适度收紧纵向间距，让“预计写入”一行完整露出，无需滚动 */
+  .tmcc-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
+  /* 手机端弹窗固定全屏高度；中间内容区超出时自行滚动，底栏始终固定可见 */
   .tmcc-hd{padding:8px 14px}
   .tmcc-bd{gap:8px;padding:3px 12px 8px}
   .tmcc-card{padding:10px 12px;gap:8px}
