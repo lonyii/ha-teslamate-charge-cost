@@ -38,7 +38,7 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.11`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.12`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
 卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
 
@@ -47,6 +47,7 @@
 - **仅零费用**：只列出费用为 0 的记录（默认开）
 - **状态实体**（选填）：如 `sensor.xxx`，磁贴副标题显示该实体的状态与单位
 - **副标题**（选填）：自定义副标题文字，优先于状态实体
+- **电池容量**（选填，默认 60 kWh）：Web UI-only 模式读不到 SOC，弹窗里用「本次充电量 ÷ 电池容量」估算显示进度条，填你的车型实际容量可让估算更准；填了 TeslaMateApi 时会显示真实 SOC 变化，此值不影响。
 
 如果你的 HA 使用 YAML 模式管理 Lovelace 资源，自动注册会跳过，请手动在 `configuration.yaml` 的 `lovelace.resources` 里添加：
 

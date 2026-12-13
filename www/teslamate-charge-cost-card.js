@@ -89,7 +89,7 @@ function ensureStyle() {
 .tmcc-unit{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
 .tmcc-preview{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--secondary-text-color);margin-top:2px}
 .tmcc-sum-v{font-size:10px;font-weight:500;color:var(--secondary-text-color)}
-.tmcc-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:7px 12px 8px;background:var(--primary-background-color,#f2f3f5);border-top:1px solid var(--divider-color);position:sticky;bottom:0;box-sizing:border-box}
+.tmcc-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--primary-background-color,#f2f3f5);border-top:1px solid var(--divider-color);position:sticky;bottom:0;box-sizing:border-box}
 .tmcc-act{padding:7px 15px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
 .tmcc-act-ghost{background:transparent;color:var(--primary-text-color);border-color:var(--divider-color)}
 .tmcc-act-primary{background:var(--primary-color);color:#fff}
@@ -155,17 +155,23 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
           <label>副标题</label>
           <input class="e-sub" type="text" value="${esc(c.subtitle || "")}" placeholder="可选，默认显示状态实体值">
         </div>
+        <div class="tmcc-ed-r">
+          <label>电池容量</label>
+          <input class="e-cap" type="number" min="1" step="1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh，用于无 SOC 时估算进度">
+        </div>
       </div>`;
     const title = this.querySelector(".e-title");
     const limit = this.querySelector(".e-limit");
     const zero = this.querySelector(".e-zero");
     const entity = this.querySelector(".e-entity");
     const sub = this.querySelector(".e-sub");
+    const cap = this.querySelector(".e-cap");
     if (title) title.addEventListener("input", (e) => this._emit({ title: e.target.value }));
     if (limit) limit.addEventListener("change", (e) => this._emit({ limit: Number(e.target.value) || 20 }));
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
     if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
     if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
+    if (cap) cap.addEventListener("change", (e) => this._emit({ battery_capacity: Number(e.target.value) || 60 }));
   }
 }
 
@@ -437,7 +443,20 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:${left}%;width:${width}%"></div></div>
           <div class="tmcc-soc-foot">${foot}</div>`;
       } else {
-        socEl.innerHTML = "";
+        // 无 SOC 数据（Web UI-only 模式）时，用充电量占电池容量的比例估算进度条
+        const used = Number(c.energy_used);
+        const added = Number(c.energy_added);
+        const kwh = !Number.isNaN(used) && used > 0 ? used : (!Number.isNaN(added) ? added : 0);
+        const cap = Number(this._config.battery_capacity) || 60;
+        if (kwh > 0) {
+          const pct = Math.max(1, Math.min(100, (kwh / cap) * 100));
+          socEl.innerHTML = `
+            <div class="tmcc-soc-top"><span>本次充电量（估算）</span><b>${kwh.toFixed(1)} kWh</b></div>
+            <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:0%;width:${pct}%"></div></div>
+            <div class="tmcc-soc-foot"><span>约占电池 ${pct.toFixed(0)}%</span><span>按 ${cap} kWh 估算</span></div>`;
+        } else {
+          socEl.innerHTML = "";
+        }
       }
 
       // 充电统计
