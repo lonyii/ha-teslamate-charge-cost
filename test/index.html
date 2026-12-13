@@ -82,6 +82,18 @@ title: 登记充电费用</code></pre>
     addCard({ title: "登记充电费用" });
     addCard({ title: "待登记费用", entity: "sensor.teslamate_cost" });
     addCard({ title: "充电费用", entity: "sensor.teslamate_pending", subtitle: "" });
+
+    // 徽章(badge)模式演示：HA 中把卡片放进 <hui-badge> 即渲染成紧凑胶囊
+    const badgeDemo = document.createElement("div");
+    badgeDemo.style.cssText = "margin-top:24px;padding:14px;border:1px dashed var(--divider-color);border-radius:12px";
+    badgeDemo.innerHTML = '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:10px">徽章模式（放进 hui-badge 时的外观，点击同样弹窗）：</div>';
+    const badgeHost = document.createElement("hui-badge");
+    const badgeCard = document.createElement("teslamate-charge-cost-card");
+    badgeHost.appendChild(badgeCard);
+    badgeDemo.appendChild(badgeHost);
+    document.body.appendChild(badgeDemo);
+    badgeCard.setConfig({ title: "充电费用" });
+    badgeCard.hass = hass;
   </script>
 </body>
 </html>

@@ -38,7 +38,7 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.15`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.16`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
 卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
 
@@ -66,6 +66,18 @@ only_zero_cost: true
 entity: sensor.teslamate_cost   # 可选，磁贴副标题显示该实体状态
 subtitle: ""                    # 可选，自定义副标题（优先于 entity）
 ```
+
+### 作为徽章（badge）显示
+
+v1.2.16 起支持放进视图顶部的徽章区，渲染为紧凑胶囊（图标 + 标题/状态），点击同样弹出登记窗口：
+
+```yaml
+badges:
+  - type: custom:teslamate-charge-cost-card
+    title: 充电费用
+```
+
+徽章模式下副标题空间有限，默认显示标题；若配置了 `entity` 或 `subtitle` 则显示其值。
 
 如果用 HACS 安装前端资源，也可以在 HACS 的 Lovelace 插件中添加本仓库的 `www` 目录。
 

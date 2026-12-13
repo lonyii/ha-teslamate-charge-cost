@@ -45,6 +45,12 @@ function ensureStyle() {
 .tmcc-tile-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
+/* 徽章(badge)模式：紧凑胶囊外观 */
+.tmcc-badge{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:17px;background:var(--card-background-color,#fff);color:var(--primary-text-color);cursor:pointer;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.16);transition:background .15s;box-sizing:border-box}
+.tmcc-badge:hover{background:var(--secondary-background-color,#eee)}
+.tmcc-badge-ic{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--primary-color)}
+.tmcc-badge-ic svg{width:20px;height:20px;flex:none}
+.tmcc-badge-state{font-size:13px;font-weight:600;line-height:1}
 
 @keyframes tmccFade{from{opacity:0}to{opacity:1}}
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
@@ -52,45 +58,48 @@ function ensureStyle() {
 @keyframes tmccSlide{from{transform:translateY(100%)}to{transform:none}}
 .tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;overscroll-behavior:contain;touch-action:none;animation:tmccFade .18s ease-out}
 .tmcc-overlay.tmcc-closing{animation:tmccFadeOut .15s ease-in forwards}
-.tmcc-panel{width:min(460px,100%);max-height:calc(100vh - 24px);background:var(--primary-background-color,#f2f3f5);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1)}
-.tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px}
-.tmcc-hd-t{flex:1;font-size:15px;font-weight:600}
-.tmcc-x{width:26px;height:26px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:17px;line-height:1}
-.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2px 10px 8px;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;overscroll-behavior:contain}
+.tmcc-panel{width:min(500px,100%);max-height:calc(100vh - 24px);background:var(--primary-background-color,#f2f3f5);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1)}
+.tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px}
+.tmcc-hd-t{flex:1;font-size:16px;font-weight:600}
+.tmcc-x{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:18px;line-height:1}
+.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:4px 12px 12px;display:flex;flex-direction:column;gap:11px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
-.tmcc-card{flex:none;background:var(--card-background-color,#fff);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:7px}
-.tmcc-card-t{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
-.tmcc-card-t svg{width:16px;height:16px;flex:none;color:var(--primary-color)}
-.tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
-.tmcc-stat{display:flex;flex-direction:column;gap:2px}
-.tmcc-stat-k{font-size:10px;color:var(--secondary-text-color);display:flex;align-items:center;gap:4px}
-.tmcc-stat-k svg{width:12px;height:12px;flex:none}
-.tmcc-stat-v{font-size:14px;font-weight:600;line-height:1.3;word-break:break-word}
-.tmcc-stat-v.sm{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmcc-card{flex:none;background:var(--card-background-color,#fff);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
+.tmcc-card-t{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+.tmcc-card-t svg{width:17px;height:17px;flex:none;color:var(--primary-color)}
+.tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
+.tmcc-stat{display:flex;flex-direction:column;gap:3px}
+.tmcc-stat-k{font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px}
+.tmcc-stat-k svg{width:13px;height:13px;flex:none}
+.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word}
+.tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 地点：独占整行并换行完整显示 */
+.tmcc-stat.wide{grid-column:1 / -1}
+.tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
 .tmcc-bar{height:1px;background:var(--divider-color);margin:0}
-.tmcc-fld{display:flex;flex-direction:column;gap:5px}
-.tmcc-fld>label{font-size:11px;color:var(--secondary-text-color);font-weight:500}
-.tmcc-fld-rec{flex-direction:row;align-items:center;gap:8px}
+.tmcc-fld{display:flex;flex-direction:column;gap:7px}
+.tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
+.tmcc-fld-rec{flex-direction:row;align-items:center;gap:10px}
 .tmcc-fld-rec>label{white-space:nowrap}
-.tmcc-sel{width:100%;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;box-sizing:border-box}
-.tmcc-soc{padding:7px 12px;border-radius:10px;background:var(--secondary-background-color)}
+.tmcc-sel{width:100%;height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box}
+.tmcc-soc{padding:10px 13px;border-radius:11px;background:var(--secondary-background-color)}
 .tmcc-soc:empty{display:none}
-.tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--secondary-text-color);margin-bottom:5px}
-.tmcc-soc-top b{font-size:12px;color:var(--primary-text-color);font-weight:600}
-.tmcc-soc-track{position:relative;height:7px;border-radius:4px;background:rgba(128,128,128,.28);overflow:hidden}
+.tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:7px}
+.tmcc-soc-top b{font-size:13px;color:var(--primary-text-color);font-weight:600}
+.tmcc-soc-track{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.28);overflow:hidden}
 .tmcc-soc-fill{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#4aa3e0,#57c08a)}
-.tmcc-soc-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--secondary-text-color)}
-.tmcc-hint{font-size:10px;color:var(--secondary-text-color);margin-top:0}
-.tmcc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:8px;background:var(--secondary-background-color)}
-.tmcc-seg-b{padding:5px 4px;border:0;border-radius:6px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
+.tmcc-soc-foot{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--secondary-text-color)}
+.tmcc-hint{font-size:11px;color:var(--secondary-text-color);margin-top:0}
+.tmcc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:9px;background:var(--secondary-background-color)}
+.tmcc-seg-b{padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
 .tmcc-seg-b[data-active="1"]{background:var(--primary-color);color:#fff;font-weight:500}
-.tmcc-inrow{display:flex;align-items:center;gap:8px}
-.tmcc-in{flex:1;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;box-sizing:border-box;min-width:0}
-.tmcc-unit{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.tmcc-preview{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--secondary-text-color);margin-top:2px}
-.tmcc-sum-v{font-size:10px;font-weight:500;color:var(--secondary-text-color)}
-.tmcc-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--primary-background-color,#f2f3f5);border-top:1px solid var(--divider-color);position:sticky;bottom:0;box-sizing:border-box}
-.tmcc-act{padding:7px 15px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
+.tmcc-inrow{display:flex;align-items:center;gap:10px}
+.tmcc-in{flex:1;height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box;min-width:0}
+.tmcc-unit{font-size:13px;color:var(--secondary-text-color);white-space:nowrap}
+.tmcc-preview{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-top:3px}
+.tmcc-sum-v{font-size:11px;font-weight:500;color:var(--secondary-text-color)}
+.tmcc-ft{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:10px 14px calc(11px + env(safe-area-inset-bottom,0px));background:var(--primary-background-color,#f2f3f5);border-top:1px solid var(--divider-color);position:sticky;bottom:0;box-sizing:border-box}
+.tmcc-act{padding:9px 18px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
 .tmcc-act-ghost{background:transparent;color:var(--primary-text-color);border-color:var(--divider-color)}
 .tmcc-act-primary{background:var(--primary-color);color:#fff}
 .tmcc-act:disabled{opacity:.5;cursor:default}
@@ -103,7 +112,7 @@ function ensureStyle() {
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
   .tmcc-panel{width:100%;max-height:100vh;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
-  .tmcc-bd{padding:2px 10px 8px}
+  .tmcc-bd{padding:4px 12px 12px}
 }`;
   document.head.appendChild(style);
 }
@@ -219,24 +228,38 @@ class TeslaMateChargeCostCard extends HTMLElement {
     return { rows: 1, columns: 2 };
   }
 
+  _isBadge() {
+    // HA 徽章容器为 <hui-badge>（light DOM），据此判断当前是否作为徽章渲染
+    const p = this.parentElement;
+    return !!(p && (p.tagName === "HUI-BADGE" || (p.classList && p.classList.contains("badge"))));
+  }
+
   render() {
     if (!this.isConnected) return;
     this._rendered = true;
     const label = this._config.title || "登记充电费用";
-    this.innerHTML = `
-      <div class="tmcc-tile" role="button" tabindex="0">
-        <div class="tmcc-tile-ic">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        </div>
-        <div class="tmcc-tile-bd">
-          <div class="tmcc-tile-name">${esc(label)}</div>
-          <div class="tmcc-tile-state"></div>
-        </div>
-      </div>`;
-    const tile = this.querySelector(".tmcc-tile");
-    if (tile) {
-      tile.addEventListener("click", () => this.open());
-      tile.addEventListener("keydown", (e) => {
+    if (this._isBadge()) {
+      this.innerHTML = `
+        <div class="tmcc-badge" role="button" tabindex="0" title="${esc(label)}">
+          <span class="tmcc-badge-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+          <span class="tmcc-badge-state"></span>
+        </div>`;
+    } else {
+      this.innerHTML = `
+        <div class="tmcc-tile" role="button" tabindex="0">
+          <div class="tmcc-tile-ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div class="tmcc-tile-bd">
+            <div class="tmcc-tile-name">${esc(label)}</div>
+            <div class="tmcc-tile-state"></div>
+          </div>
+        </div>`;
+    }
+    const clickable = this.querySelector(".tmcc-tile, .tmcc-badge");
+    if (clickable) {
+      clickable.addEventListener("click", () => this.open());
+      clickable.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(); }
       });
     }
@@ -244,7 +267,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   _updateState() {
-    const el = this.querySelector(".tmcc-tile-state");
+    const isBadge = this._isBadge();
+    const el = this.querySelector(isBadge ? ".tmcc-badge-state" : ".tmcc-tile-state");
     if (!el) return;
     if (this._config.subtitle) {
       el.textContent = this._config.subtitle;
@@ -257,7 +281,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
         ? " " + st.attributes.unit_of_measurement : "";
       el.textContent = st.state + unit;
     } else {
-      el.textContent = "点击登记充电费用";
+      // 徽章空间有限，显示简短标题；卡片显示引导文案
+      el.textContent = isBadge ? (this._config.title || "充电费用") : "点击登记充电费用";
     }
   }
 
@@ -347,11 +372,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
     document.body.appendChild(overlay);
     this._dialog = overlay;
 
-    // 锁定背景页面滚动：保存原值，弹窗打开期间禁止 body/html 滚动
+    // 锁定背景页面滚动：固定 body 并记录滚动位置，避免 iOS 上 overflow:hidden 导致跳顶
+    this._lockScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     this._prevBodyOverflow = document.body.style.overflow;
-    this._prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
 
     // 遮罩层拦截滚轮/触摸滚动，但允许弹窗内容区(.tmcc-bd)自身滚动
     const blockScroll = (e) => {
@@ -388,7 +412,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       coin: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 1-3 2.5s1.3 2.5 3 2.5 3 1 3 2.5-1.3 2.5-3 2.5a3 3 0 0 1-3-1.5M12 6v12"/></svg>',
       gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 16 9"/><path d="M3.5 18a9 9 0 1 1 17 0"/><circle cx="12" cy="14" r="1.4"/></svg>',
     };
-    const stat = (k, kIco, v, small) => `<div class="tmcc-stat"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}</div></div>`;
+    const stat = (k, kIco, v, small, wide) => `<div class="tmcc-stat${wide ? " wide" : ""}"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}</div></div>`;
 
     const currentCharge = () => charges[Number(select.value) || 0];
 
@@ -429,7 +453,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       detail.push(stat("日期", ico.calendar, esc(fmtDayRange(c.start_date, c.end_date)), true));
       detail.push(stat("时间", ico.clock, `${esc(fmtTime(c.start_date))} – ${esc(fmtTime(c.end_date))}`));
       detail.push(stat("充电时长", ico.hourglass, fmtDuration(c.duration_min)));
-      if (c.address) detail.push(stat("地点", ico.bolt, esc(c.address), true));
+      if (c.address) detail.push(stat("地点", ico.bolt, esc(c.address), true, true));
       detailEl.innerHTML = detail.join("");
 
       // SOC 渐变进度条 + 增量/效率
@@ -538,14 +562,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   closeDialog() {
-    // 恢复背景页面滚动
+    // 恢复背景页面滚动，并回到弹窗打开前的位置（避免跳顶）
     if (this._prevBodyOverflow !== undefined) {
       document.body.style.overflow = this._prevBodyOverflow;
       this._prevBodyOverflow = undefined;
-    }
-    if (this._prevHtmlOverflow !== undefined) {
-      document.documentElement.style.overflow = this._prevHtmlOverflow;
-      this._prevHtmlOverflow = undefined;
+      if (this._lockScrollY) {
+        requestAnimationFrame(() => {
+          window.scrollTo(0, this._lockScrollY);
+          this._lockScrollY = 0;
+        });
+      }
     }
 
     const dlg = this._dialog;
