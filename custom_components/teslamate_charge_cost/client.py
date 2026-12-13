@@ -152,6 +152,7 @@ class TeslaMateClient:
         charges = []
         for row in raw.values():
             battery = row.get("battery_details") or {}
+            range_ideal = row.get("range_ideal") or row.get("range_rated") or {}
             charges.append(
                 {
                     "charge_id": row.get("charge_id"),
@@ -164,10 +165,49 @@ class TeslaMateClient:
                     "soc_start": battery.get("start_battery_level"),
                     "soc_end": battery.get("end_battery_level"),
                     "cost": round(float(row.get("cost") or 0), 2),
+                    "range_start": round(float(range_ideal.get("start_range") or 0), 1) or None,
+                    "range_end": round(float(range_ideal.get("end_range") or 0), 1) or None,
+                    "outside_temp": row.get("outside_temp_avg"),
+                    "odometer": row.get("odometer"),
                     "car_name": "",
                 }
             )
         return charges
+
+    async def async_charge_detail(self, charge_id: int) -> dict:
+        """Get power/heating stats for one charge from the detail endpoint (API only)."""
+        if not self.api_url:
+            return {}
+        url = f"{self.api_url}/api/v1/cars/{self.car_id}/charges/{int(charge_id)}"
+        try:
+            async with self.session.get(
+                url,
+                headers={"Authorization": self._api_auth},
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as resp:
+                if resp.status != 200:
+                    return {}
+                data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            return {}
+        charge = ((data.get("data") or {}).get("charge") or {})
+        details = charge.get("charge_details") or []
+        powers = []
+        heated = False
+        for item in details:
+            power = (item.get("charger_details") or {}).get("charger_power")
+            if power is not None:
+                try:
+                    powers.append(float(power))
+                except (TypeError, ValueError):
+                    pass
+            if (item.get("battery_info") or {}).get("battery_heater_on"):
+                heated = True
+        return {
+            "max_power": round(max(powers), 1) if powers else None,
+            "avg_power": round(sum(powers) / len(powers), 1) if powers else None,
+            "battery_heated": heated,
+        }
 
     def _parse_web_page(self, charge_id: int, text: str) -> dict | None:
         dates = _RE_DATES.search(text)

@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.28";
+const CARD_JS_VERSION = "1.2.30";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -89,12 +89,14 @@ function ensureStyle() {
 .tmcc-card{flex:none;background:var(--card-background-color,#fff);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
 .tmcc-card-t{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
 .tmcc-card-t svg{width:17px;height:17px;flex:none;color:var(--primary-color)}
+.tmcc-card[hidden]{display:none !important}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
 .tmcc-stat{display:flex;flex-direction:column;gap:3px}
 .tmcc-stat-k{font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px}
 .tmcc-stat-k svg{width:13px;height:13px;flex:none}
 .tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word}
 .tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmcc-stat-sub{display:block;font-size:10px;font-weight:400;color:var(--secondary-text-color);line-height:1.3}
 /* 地点：独占整行并换行完整显示 */
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
@@ -531,6 +533,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
             <div class="tmcc-info" id="tmcc-stats"></div>
           </div>
 
+          <div class="tmcc-card" id="tmcc-tech-card" hidden>
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/><circle cx="12" cy="12" r="4"/></svg>
+              <span>技术详情</span>
+            </div>
+            <div class="tmcc-info" id="tmcc-tech"></div>
+          </div>
+
           <div class="tmcc-card">
             <div class="tmcc-fld">
               <label>计价方式</label>
@@ -615,6 +625,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         const cc = currentCharge();
         applyAmount(Number(cc && cc.cost) || 0, mode);
         update();
+        loadTech();
       });
       recList.appendChild(item);
     });
@@ -657,7 +668,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const detailEl = overlay.querySelector("#tmcc-detail");
     const socEl = overlay.querySelector("#tmcc-soc");
     const statsEl = overlay.querySelector("#tmcc-stats");
+    const techEl = overlay.querySelector("#tmcc-tech");
+    const techCard = overlay.querySelector("#tmcc-tech-card");
     let mode = "total";
+    const detailCache = new Map();
+    let detailSeq = 0;
 
     const ico = {
       calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
@@ -667,8 +682,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
       leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16Z"/><path d="M4 21c3-6 7-9 12-11"/></svg>',
       coin: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 1-3 2.5s1.3 2.5 3 2.5 3 1 3 2.5-1.3 2.5-3 2.5a3 3 0 0 1-3-1.5M12 6v12"/></svg>',
       gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 16 9"/><path d="M3.5 18a9 9 0 1 1 17 0"/><circle cx="12" cy="14" r="1.4"/></svg>',
+      route: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 16V8a3 3 0 0 1 3-3h6"/></svg>',
+      temp: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg>',
+      power: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+      wave: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>',
+      heat: '<svg viewBox="0 0 24 24" fill="none" stroke="#e0803a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 1 11 12c0-1.38-1-2-1-4 2 0 4 2 4 4a2.5 2.5 0 0 1-5 0Z"/><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-3 3-3 5 0 1-1 2-2 2s-2-1-2-2c-2 2-3 4-3 6 0 2.8 3 5 7 5Z"/></svg>',
     };
-    const stat = (k, kIco, v, small, wide) => `<div class="tmcc-stat${wide ? " wide" : ""}"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}</div></div>`;
+    const stat = (k, kIco, v, small, wide, sub) => `<div class="tmcc-stat${wide ? " wide" : ""}"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}${sub ? `<span class="tmcc-stat-sub">${esc(sub)}</span>` : ""}</div></div>`;
 
     const currentCharge = () => charges[currentIndex];
 
@@ -747,16 +767,70 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const hasAdded = addedRaw !== null && addedRaw !== undefined;
       const added = Number(addedRaw);
       const used = Number(usedRaw);
+      const curCost = Number(c.cost);
+      const cost = !Number.isNaN(curCost) ? curCost : 0;
       const stats = [];
       if (hasAdded && !Number.isNaN(added)) stats.push(stat("充入电量", ico.bolt, `${added.toFixed(1)} kWh`));
       if (usedRaw !== null && usedRaw !== undefined && !Number.isNaN(used)) stats.push(stat("消耗电量", ico.leaf, `${used.toFixed(1)} kWh`));
-      const curCost = Number(c.cost);
-      stats.push(stat("费用", ico.coin, `¥${(!Number.isNaN(curCost) ? curCost : 0).toFixed(2)}`));
+      stats.push(stat("费用", ico.coin, `¥${cost.toFixed(2)}`));
       if (hasAdded && added > 0 && !Number.isNaN(used) && used > 0) {
         const eff = (added / used) * 100;
         stats.push(stat("效率", ico.gauge, `${eff.toFixed(1)}%`));
       }
+      // 每度电成本 / 每公里成本（口径与 TeslaMate app 一致）
+      if (cost > 0 && usedRaw !== null && usedRaw !== undefined && !Number.isNaN(used) && used > 0) {
+        stats.push(stat("每度电成本", ico.coin, `¥${(cost / used).toFixed(2)}`));
+      }
+      const r0 = Number(c.range_start);
+      const r1 = Number(c.range_end);
+      const hasRange = c.range_start !== null && c.range_start !== undefined && !Number.isNaN(r0) && !Number.isNaN(r1);
+      if (hasRange) {
+        stats.push(stat("续航里程", ico.route, `${r1.toFixed(0)} km`, false, false, `起始 ${r0.toFixed(0)} km`));
+      }
+      if (cost > 0 && hasRange && r1 > r0) {
+        stats.push(stat("每公里成本", ico.route, `¥${(cost / (r1 - r0)).toFixed(2)}/km`));
+      }
+      if (c.outside_temp !== null && c.outside_temp !== undefined && !Number.isNaN(Number(c.outside_temp))) {
+        stats.push(stat("室外温度", ico.temp, `${Number(c.outside_temp)} °C`));
+      }
       statsEl.innerHTML = stats.join("");
+      renderTech();
+    };
+
+    // 技术详情按需加载（详情接口数据量大，切换记录时才拉取并缓存）
+    const renderTech = () => {
+      const c = currentCharge();
+      if (!c) return;
+      const d = detailCache.get(c.charge_id);
+      if (!d || (d.max_power === null && d.avg_power === null)) {
+        techCard.hidden = true;
+        return;
+      }
+      const rows = [];
+      if (d.max_power !== null && d.max_power !== undefined) rows.push(stat("最大功率", ico.power, `${d.max_power.toFixed(0)} kW`));
+      if (d.avg_power !== null && d.avg_power !== undefined) rows.push(stat("平均功率", ico.wave, `${d.avg_power.toFixed(0)} kW`));
+      if (d.battery_heated !== undefined) rows.push(stat("电池加热", ico.heat, d.battery_heated ? "开启" : "关闭"));
+      if (!rows.length) { techCard.hidden = true; return; }
+      techEl.innerHTML = rows.join("");
+      techCard.hidden = false;
+    };
+
+    const loadTech = async () => {
+      const c = currentCharge();
+      if (!c || !this._hass) return;
+      if (detailCache.has(c.charge_id)) { renderTech(); return; }
+      const seq = ++detailSeq;
+      try {
+        const d = await this._hass.callWS({
+          type: "teslamate_charge_cost/detail",
+          charge_id: Number(c.charge_id),
+          ...(this._config.config_entry_id ? { config_entry_id: this._config.config_entry_id } : {}),
+        });
+        detailCache.set(c.charge_id, d || {});
+        if (seq === detailSeq) renderTech();
+      } catch (e) {
+        detailCache.set(c.charge_id, {});
+      }
     };
 
     // 输入即过滤：只保留数字和一个小数点，最多两位小数；手机 inputmode=decimal 直接弹数字键盘
@@ -810,6 +884,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const first = currentCharge();
     input.value = first && first.cost ? Number(first.cost).toFixed(2) : "0.00";
     update();
+    loadTech();
   }
 
   closeDialog() {

@@ -15,5 +15,6 @@ DEFAULT_CAR_ID = 1
 
 SERVICE_SET_COST = "set_cost"
 WS_LIST_CHARGES = "teslamate_charge_cost/charges"
+WS_CHARGE_DETAIL = "teslamate_charge_cost/detail"
 
 MODES = ("total", "per_kwh", "per_minute")

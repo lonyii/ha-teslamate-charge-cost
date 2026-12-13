@@ -20,12 +20,13 @@ from .const import (
     DOMAIN,
     MODES,
     SERVICE_SET_COST,
+    WS_CHARGE_DETAIL,
     WS_LIST_CHARGES,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "1.2.29"
+CARD_VERSION = "1.2.30"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -113,8 +114,29 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     def websocket_list_charges(hass, connection, msg):
         hass.async_create_task(_handle_list_charges(hass, connection, msg))
 
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): WS_CHARGE_DETAIL,
+            vol.Required("charge_id"): cv.positive_int,
+            vol.Optional("config_entry_id"): str,
+        }
+    )
+    def websocket_charge_detail(hass, connection, msg):
+        hass.async_create_task(_handle_charge_detail(hass, connection, msg))
+
     websocket_api.async_register_command(hass, websocket_list_charges)
+    websocket_api.async_register_command(hass, websocket_charge_detail)
     return True
+
+
+async def _handle_charge_detail(hass, connection, msg):
+    client = _get_client(hass, msg.get("config_entry_id"))
+    try:
+        detail = await client.async_charge_detail(msg["charge_id"])
+        connection.send_result(msg["id"], detail)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed to load TeslaMate charge detail")
+        connection.send_error(msg["id"], "detail_failed", str(err))
 
 
 async def _handle_list_charges(hass, connection, msg):
