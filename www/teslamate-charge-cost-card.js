@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.53";
+const CARD_JS_VERSION = "1.2.54";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -246,11 +246,16 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-.tmcc-map-card{padding:0;overflow:hidden;cursor:pointer}
+.tmcc-map-card{padding:0;overflow:hidden;cursor:pointer;border-radius:14px}
 .tmcc-map-card:hover{filter:brightness(.97)}
-.tmcc-map-thumb{position:relative;height:200px;background:var(--secondary-background-color)}
+/* 底图严格按卡片圆角裁切，避免露出矩形瓦片角 */
+.tmcc-map-thumb{position:relative;height:200px;background:var(--secondary-background-color);overflow:hidden;border-radius:13px}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图 */
-.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:13px;overflow:hidden}
+@media (max-width:600px){
+  .tmcc-map-card{border-radius:12px}
+  .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:11px}
+}
 /* 车辆定位标记：蓝色圆形车图标 + 下方地点小字（参照 TeslaMate app） */
 .tmcc-car-marker{position:relative;width:0;height:0}
 .tmcc-car-dot{position:absolute;left:50%;top:0;transform:translate(-50%,-100%);width:32px;height:32px;border-radius:50%;background:#1e88e5;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
