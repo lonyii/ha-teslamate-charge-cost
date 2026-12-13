@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.56";
+const CARD_JS_VERSION = "1.2.57";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -239,15 +239,14 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-.tmcc-map-card{padding:0;overflow:hidden;cursor:pointer;border-radius:14px}
+/* 地图铺满整个卡片：无边框、无内边距，底图铺到圆角边缘 */
+.tmcc-map-card{padding:0;border:0;overflow:hidden;cursor:pointer;border-radius:14px;box-shadow:none}
 .tmcc-map-card:hover{filter:brightness(.97)}
-/* 底图严格按卡片圆角裁切，避免露出矩形瓦片角 */
-.tmcc-map-thumb{position:relative;height:200px;background:var(--secondary-background-color);overflow:hidden;border-radius:13px}
-/* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图 */
-.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:13px;overflow:hidden}
+.tmcc-map-thumb{position:relative;height:200px;width:100%;background:var(--secondary-background-color);overflow:hidden;border-radius:14px}
+/* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到圆角 */
+.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px;overflow:hidden}
 @media (max-width:600px){
-  .tmcc-map-card{border-radius:12px}
-  .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:11px}
+  .tmcc-map-card,.tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
 }
 /* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
    容器宽高=图标尺寸(32)，锚点设在细线末端的小圆点处（距容器顶 48px） */
@@ -719,6 +718,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
   showDialog(charges, paging) {
     this.closeDialog();
     ensureStyle();
+    // 主题判断：优先用 hass.themes.darkMode（shadow DOM 里 CSS 变量读不到，必须用这个）
+    const selfHost = this;
+    const isDark = () => {
+      const h = selfHost._hass;
+      if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode;
+      return tmccIsDark();
+    };
     const pageSize = (paging && paging.pageSize) || 20;
     let totalCount = (paging && paging.total) || charges.length;
     const onlyZeroCost = !paging || paging.onlyZeroCost !== false;
@@ -1144,8 +1150,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapKey = this._config.amap_key || "";
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
-    // 高德只显示必要的地图要素，隐藏 POI/标注/建筑物等杂乱信息
-    const AMAP_FEATURES = ["bg", "road", "water", "boundary"];
+    // 高德只显示必要要素：隐藏 POI/标注/建筑物，只留背景+道路+绿地（合法取值）
+    const AMAP_FEATURES = ["bg", "road", "green"];
+    // 高德内置简洁样式：whitesmoke(亮，POI 极少) / dark(夜间)，比 normal 干净很多
+    const amapStyle = (dark) => dark ? "amap://styles/dark" : "amap://styles/whitesmoke";
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
     // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
@@ -1194,7 +1202,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (!coord) { destroyThumb(); mapCard.hidden = true; hideMap(); return; }
       mapCard.hidden = false;
       showMap();
-      const dark = typeof forceDark === "boolean" ? forceDark : tmccIsDark();
+      const dark = typeof forceDark === "boolean" ? forceDark : isDark();
       destroyThumb();
       try {
         if (mapProvider === "amap") {
@@ -1203,7 +1211,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
           thumbMap = new window.AMap.Map(mapThumb, {
             center: [coord[1], coord[0]], zoom: 15,
-            mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            mapStyle: amapStyle(dark),
             features: AMAP_FEATURES,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
@@ -1244,7 +1252,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const c = currentCharge();
       const coord = coordsFor(c);
       if (!coord) return;
-      let dark = tmccIsDark();
+      let dark = isDark();
       const dlg = document.createElement("div");
       dlg.className = "tmcc-mapdlg";
       const bodyId = "tmcc-map-full-body";
@@ -1276,7 +1284,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
           dlg._map = new window.AMap.Map(body, {
             center: [coord[1], coord[0]], zoom: 16,
-            mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            mapStyle: amapStyle(dark),
             features: AMAP_FEATURES,
           });
           new window.AMap.Marker({
@@ -1320,7 +1328,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         let last = dark;
         themeObserver = new MutationObserver(() => {
           if (!dlg.isConnected) return;
-          const now = tmccIsDark();
+          const now = isDark();
           if (now !== last) { last = now; dark = now; applyTheme(); }
         });
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
