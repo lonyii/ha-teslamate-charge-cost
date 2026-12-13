@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.7";
+const CARD_JS_VERSION = "2.0.8";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1156,19 +1156,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
     // 高德：用 features 隐藏 POI/建筑/文字标注（信息最少），不设自定义 mapStyle 以免与 features 冲突。
-    // 夜间完全靠 CSS 滤镜兜底变暗（不依赖高德夜间样式授权）。
-    // 用标准样式 normal，避免 whitesmoke 自带标注干扰 setFeatures 的隐藏效果。
-    // 夜间靠容器滤镜（不依赖高德夜间样式授权）。
+    // 夜间靠容器滤镜兜底（不依赖高德夜间样式授权）。
     const amapStyle = () => "amap://styles/normal";
-    // 高德 2.0 隐藏 POI：只显示区域面 bg（连道路标注一起去掉，地图最干净）。
-    // features 只能用 setFeatures() 设置；构造参数会被忽略。多次调用确保生效。
+    // 高德 2.0 隐藏信息的关键（查官方文档"隐藏文字标注"示例确认）：
+    //   ① 文字标注（小区名/道路名/POI名）用构造参数 showLabel:false 关闭 —— 这是截图里 POI 文字的来源
+    //   ② 兴趣点图标用 setFeatures 隐藏 point，保留 bg/road/building
     const applyAmapFeatures = (map) => {
       if (!map || typeof map.setFeatures !== "function") return;
-      const apply = () => { try { map.setFeatures(["bg"]); } catch (e) { /* ignore */ } };
+      const apply = () => { try { map.setFeatures(["bg", "road", "building"]); } catch (e) { /* ignore */ } };
       apply();
       if (map.on) map.on("complete", apply);
-      setTimeout(apply, 500);
-      setTimeout(apply, 1500);
     };
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
@@ -1228,6 +1225,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           thumbMap = new window.AMap.Map(mapThumb, {
             center: [coord[1], coord[0]], zoom: 15,
             mapStyle: amapStyle(dark),
+            showLabel: false,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
           applyAmapFeatures(thumbMap);
@@ -1303,6 +1301,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           dlg._map = new window.AMap.Map(body, {
             center: [coord[1], coord[0]], zoom: 16,
             mapStyle: amapStyle(dark),
+            showLabel: false,
           });
           applyAmapFeatures(dlg._map);
           if (dark) body.classList.add("tmcc-amap-night"); else body.classList.remove("tmcc-amap-night");
