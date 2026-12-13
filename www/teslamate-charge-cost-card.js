@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.37";
+const CARD_JS_VERSION = "1.2.38";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -103,8 +103,9 @@ function ensureStyle() {
 .tmcc-card-t svg{width:23px;height:23px;flex:none;padding:4px;box-sizing:border-box;border-radius:7px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
 .tmcc-card[hidden]{display:none !important}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
-.tmcc-stat{display:flex;flex-direction:column;gap:3px}
-.tmcc-stat-k{position:relative;font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;min-height:22px;padding-left:32px}
+/* 参数项作为定位参照，让图标垂直居中于「标题行 + 正文行」整体 */
+.tmcc-stat{position:relative;display:flex;flex-direction:column;gap:3px}
+.tmcc-stat-k{font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;min-height:22px;padding-left:32px}
 .tmcc-stat-k svg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:4px;box-sizing:border-box;border-radius:6px;background:rgba(var(--primary-color-rgb,33,150,243),.10)}
 .tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word;padding-left:32px}
 .tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
