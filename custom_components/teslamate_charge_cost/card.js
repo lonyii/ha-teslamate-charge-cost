@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.22";
+const CARD_JS_VERSION = "1.2.23";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -137,8 +137,20 @@ function ensureStyle() {
 .tmcc-ed-r input[type=checkbox]{width:18px;height:18px;accent-color:var(--primary-color);cursor:pointer}
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
-  .tmcc-panel{width:100%;max-height:100vh;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
-  .tmcc-bd{padding:4px 12px 12px}
+  .tmcc-panel{width:100%;max-height:100vh;max-height:100dvh;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
+  /* 手机端适度收紧纵向间距，让“预计写入”一行完整露出，无需滚动 */
+  .tmcc-hd{padding:8px 14px}
+  .tmcc-bd{gap:8px;padding:3px 12px 8px}
+  .tmcc-card{padding:10px 12px;gap:8px}
+  .tmcc-info{gap:8px 12px}
+  .tmcc-soc{padding:7px 11px}
+  .tmcc-soc-top{margin-bottom:5px}
+  .tmcc-soc-foot{margin-top:4px}
+  .tmcc-fld{gap:5px}
+  .tmcc-seg-b{padding:6px 4px}
+  .tmcc-in{height:32px}
+  .tmcc-preview{margin-top:2px}
+  .tmcc-ft{padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px))}
 }`;
   document.head.appendChild(style);
 }
