@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.52";
+const CARD_JS_VERSION = "1.2.53";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -143,6 +143,13 @@ function loadAMap(jsKey, securityCode) {
   });
 }
 // 车辆定位标记 HTML：蓝色圆形车图标 + 下方地点小字
+// 昼夜切换按钮图标：当前为 dark 时显示太阳（点击转日间），否则显示月亮（点击转夜间）
+function tmccThemeIcon(dark) {
+  return dark
+    ? '<svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0V3a1 1 0 0 1 1-1zm0 18a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0v-2a1 1 0 0 1 1-1zM2 12a1 1 0 0 1 1-1h2a1 1 0 0 1 0 2H3a1 1 0 0 1-1-1zm18 0a1 1 0 0 1 1-1h2a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1zM4.2 4.2a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4L4.2 5.6a1 1 0 0 1 0-1.4zm13.2 13.2a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4l-1.4-1.4a1 1 0 0 1 0-1.4zM19.8 4.2a1 1 0 0 1 0 1.4l-1.4 1.4a1 1 0 0 1-1.4-1.4l1.4-1.4a1 1 0 0 1 1.4 0zM6.6 17.4a1 1 0 0 1 0 1.4L5.2 20.2a1 1 0 0 1-1.4-1.4l1.4-1.4a1 1 0 0 1 1.4 0z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+}
+
 function tmccCarMarkerHtml(label) {
   const car = '<svg viewBox="0 0 24 24"><path d="M5 11l1.4-4.2A2 2 0 0 1 8.3 5.5h7.4a2 2 0 0 1 1.9 1.3L19 11h.5a1.5 1.5 0 0 1 1.5 1.5V17a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11H5zm1.7-.5h10.6l-1.1-3.2a.7.7 0 0 0-.7-.5H8.5a.7.7 0 0 0-.7.5L6.7 10.5zM7 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>';
   const text = label ? `<div class="tmcc-car-label">${esc(label)}</div>` : "";
@@ -258,7 +265,8 @@ function ensureStyle() {
 .tmcc-mapdlg{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color);animation:tmccFade .18s ease-out}
 .tmcc-mapdlg-hd{flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 .tmcc-mapdlg-hd span{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tmcc-mapdlg-x{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
+.tmcc-mapdlg-x,.tmcc-map-theme{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
+.tmcc-map-theme svg{width:18px;height:18px;fill:currentColor}
 .tmcc-mapdlg-body{flex:1;min-height:0;position:relative}
 .tmcc-mapdlg-body .amap-container,.tmcc-mapdlg-body .leaflet-container{width:100%;height:100%}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
@@ -1216,23 +1224,50 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const c = currentCharge();
       const coord = coordsFor(c);
       if (!coord) return;
-      const dark = tmccIsDark();
+      let dark = tmccIsDark();
       const dlg = document.createElement("div");
       dlg.className = "tmcc-mapdlg";
       const bodyId = "tmcc-map-full-body";
       dlg.innerHTML = `
         <div class="tmcc-mapdlg-hd">
           <span>${esc(addressOf(c))}</span>
+          <button class="tmcc-map-theme" aria-label="切换昼夜">${tmccThemeIcon(dark)}</button>
           <button class="tmcc-mapdlg-x" aria-label="关闭">×</button>
         </div>
         <div class="tmcc-mapdlg-body" id="${bodyId}"></div>`;
       document.body.appendChild(dlg);
+      let themeObserver = null;
       const close = () => {
+        if (themeObserver) { try { themeObserver.disconnect(); } catch (e) {} themeObserver = null; }
         try { if (dlg._map) { if (dlg._map.destroy) dlg._map.destroy(); else if (window.L && dlg._map.remove) dlg._map.remove(); } } catch (e) {}
         if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
       };
       dlg.querySelector(".tmcc-mapdlg-x").addEventListener("click", close);
       dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+      const themeBtn = dlg.querySelector(".tmcc-map-theme");
+      let userOverride = false; // 手动切过之后不再跟随 HA 主题
+      // 实时切换昼夜：高德 setMapStyle，CARTO setUrl，不重建地图
+      const applyTheme = () => {
+        if (themeBtn) themeBtn.innerHTML = tmccThemeIcon(dark);
+        if (!dlg._map) return;
+        if (mapProvider === "amap") {
+          if (dlg._map.setMapStyle) dlg._map.setMapStyle(dark ? "amap://styles/dark" : "amap://styles/normal");
+        } else if (dlg._tile) {
+          dlg._tile.setUrl(cartoTileUrl(dark));
+        }
+      };
+      themeBtn.addEventListener("click", () => { dark = !dark; userOverride = true; applyTheme(); });
+      // 跟随 HA 主题变化（未手动覆盖时）
+      try {
+        let last = dark;
+        themeObserver = new MutationObserver(() => {
+          if (userOverride || !dlg.isConnected) return;
+          const now = tmccIsDark();
+          if (now !== last) { last = now; dark = now; applyTheme(); }
+        });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+        themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      } catch (e) { /* ignore */ }
       const body = dlg.querySelector("#" + bodyId);
       (async () => {
         try {
@@ -1250,7 +1285,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           } else {
             await loadLeaflet();
             dlg._map = window.L.map(body, { zoomControl: true }).setView(coord, 16);
-            window.L.tileLayer(cartoTileUrl(dark), {
+            dlg._tile = window.L.tileLayer(cartoTileUrl(dark), {
               subdomains: cartoSubdomains, maxZoom: 19,
               attribution: cartoAttribution,
             }).addTo(dlg._map);
@@ -1261,6 +1296,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
               }),
             }).addTo(dlg._map);
           }
+          applyTheme();
         } catch (e) {
           body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
         }
