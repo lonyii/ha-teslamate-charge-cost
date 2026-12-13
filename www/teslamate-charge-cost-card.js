@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.3";
+const CARD_JS_VERSION = "2.1.4";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -241,15 +241,16 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-/* 与其他模块完全等宽、同边框；地图铺满到边框内侧，零间隙（由卡片统一裁切圆角） */
-.tmcc-map-card{padding:0;border:1px solid var(--divider-color);box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
+/* 与其他模块同边框外观：用 inset box-shadow 画边框（不占布局空间），地图天然铺满零间隙，跨端一致 */
+.tmcc-map-card{padding:0;border:0;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px;position:relative}
 .tmcc-map-card:hover{filter:brightness(.97)}
-/* thumb 向外扩 1px 覆盖卡片边框，地图铺满零缝隙；卡片的 overflow+圆角负责裁切 */
-.tmcc-map-thumb{position:relative;height:202px;width:calc(100% + 2px);margin:-1px;background:transparent;overflow:hidden;border-radius:0}
+.tmcc-map-card::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 1px var(--divider-color);pointer-events:none;z-index:2}
+/* thumb 简单铺满卡片；卡片 overflow+圆角裁切，::after 在最上层画边框 */
+.tmcc-map-thumb{position:relative;height:200px;width:100%;margin:0;background:transparent;overflow:hidden;border-radius:0}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到卡片边缘 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:0;overflow:hidden}
 @media (max-width:600px){
-  .tmcc-map-card{border-radius:12px}
+  .tmcc-map-card,.tmcc-map-card::after{border-radius:12px}
 }
 /* 高德夜间兜底：滤镜直接作用在我自己的地图容器元素上（不用猜高德内部类名），100% 生效。
    车标 marker 用反向滤镜还原，保证图标仍是蓝色。 */
