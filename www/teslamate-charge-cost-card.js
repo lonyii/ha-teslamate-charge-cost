@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.40";
+const CARD_JS_VERSION = "1.2.41";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -647,6 +647,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (index === currentIndex) item.setAttribute("data-active", "1");
       item.addEventListener("click", (e) => {
         e.stopPropagation();
+        holdBdScroll();
         currentIndex = index;
         recList.querySelectorAll(".tmcc-rec-item").forEach((el) => el.removeAttribute("data-active"));
         item.setAttribute("data-active", "1");
@@ -715,8 +716,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
       recList.hidden = false;
       rec.classList.add("open");
       openingRec = true;
+      // 只在下拉列表内部定位选中项，不用 scrollIntoView（它会连带滚动 .tmcc-bd 祖先导致卡片跳顶）
       const active = recList.querySelector('.tmcc-rec-item[data-active="1"]');
-      if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
+      if (active) {
+        const top = active.offsetTop, bottom = top + active.offsetHeight;
+        if (top < recList.scrollTop) recList.scrollTop = top;
+        else if (bottom > recList.scrollTop + recList.clientHeight) recList.scrollTop = bottom - recList.clientHeight;
+      }
       requestAnimationFrame(() => { openingRec = false; });
     };
     const bindToggle = (el) => {
@@ -742,6 +748,27 @@ class TeslaMateChargeCostCard extends HTMLElement {
       rec.classList.toggle("scrolled", bd.scrollTop > 1);
       if (!openingRec) closeRec();
     }, { passive: true });
+
+    // 切换记录/保存后重建内容会改变卡片高度，浏览器可能把滚动位置夹回顶部。
+    // 在重建前记住 scrollTop、重建后恢复，保持用户当前浏览位置（首层记录生效，嵌套调用不覆盖）。
+    let keepBdTop = null, keepTechTop = null;
+    const holdBdScroll = () => { if (keepBdTop === null) keepBdTop = bd.scrollTop; };
+    const restoreBdScroll = () => {
+      if (keepBdTop === null) return;
+      const top = keepBdTop;
+      keepBdTop = null;
+      bd.scrollTop = top;
+      requestAnimationFrame(() => { bd.scrollTop = top; });
+    };
+    // 技术详情/图表异步返回后单独重建，用独立槽位保护，避免与 update 的嵌套互相干扰
+    const holdTechScroll = () => { if (keepTechTop === null) keepTechTop = bd.scrollTop; };
+    const restoreTechScroll = () => {
+      if (keepTechTop === null) return;
+      const top = keepTechTop;
+      keepTechTop = null;
+      bd.scrollTop = top;
+      requestAnimationFrame(() => { bd.scrollTop = top; });
+    };
 
     const input = overlay.querySelector(".tmcc-in");
     const inunit = overlay.querySelector(".tmcc-inunit");
@@ -800,6 +827,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const update = () => {
       const c = currentCharge();
       if (!c) return;
+      holdBdScroll();
       inunit.textContent = mode === "total" ? "元" : mode === "per_kwh" ? "元/度" : "元/分钟";
 
       // 充电信息
@@ -874,12 +902,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
       statsEl.innerHTML = stats.join("");
       renderTech();
       syncSaveState();
+      restoreBdScroll();
     };
 
     // 技术详情 + 图表按需渲染（详情接口数据量大，切换记录时才拉取并缓存）
     const renderTech = () => {
       const c = currentCharge();
       if (!c) return;
+      holdTechScroll();
       const d = detailCache.get(c.charge_id) || {};
       const rows = [];
       if (d.max_power !== null && d.max_power !== undefined) rows.push(stat("最大功率", ico.power, `${d.max_power.toFixed(0)} kW`));
@@ -888,6 +918,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (rows.length) { techEl.innerHTML = rows.join(""); techCard.hidden = false; }
       else { techEl.innerHTML = ""; techCard.hidden = true; }
       renderChart(d);
+      restoreTechScroll();
     };
 
     // 图表：电池电量(蓝,左轴%)+充电功率(绿,右轴kW)双折线；电池加热以半透明橙线画在 0 刻度
@@ -920,8 +951,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
         grid += `<text x="${padL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#4a90d9" fill-opacity=".7">${v}</text>`;
         grid += `<text x="${W - padR + 5}" y="${(+y + 3).toFixed(1)}" text-anchor="start" font-size="8" fill="#57c08a" fill-opacity=".7">${Math.round(pMax * v / 100)}</text>`;
       });
-      // 右轴单位标注：贴在最大功率刻度上方
-      grid += `<text x="${W - padR + 5}" y="${padT - 2}" text-anchor="start" font-size="8" fill="#57c08a" fill-opacity=".7">kW</text>`;
       // X 轴时间：首 / 中 / 尾（首尾贴近边缘时改对齐，避免被裁切）
       const marks = [pts[0], pts[Math.floor(n / 2)], pts[n - 1]];
       marks.forEach((p, mi) => {
@@ -950,7 +979,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const socLine = poly("soc", yOf);
       const powLine = poly("power", yPow);
       chartEl.innerHTML = `<div class="tmcc-chart-plot">`
-        + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="电池电量与充电功率曲线，长按查看数值">`
+        + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="电池电量与充电功率曲线，悬浮或长按查看数值">`
         + grid
         + heatSegs
         + (powLine ? `<polyline points="${powLine}" fill="none" stroke="#57c08a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>` : "")
@@ -1012,20 +1041,29 @@ class TeslaMateChargeCostCard extends HTMLElement {
         tip.hidden = true;
       };
       const pointX = (e) => (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX);
+      // 鼠标：悬浮即显示详情；触摸：长按 260ms 激活后跟手（避免滑动列表时误触）
+      const isTouchEvt = (e) => e.pointerType === "touch" || /^touch/.test(e.type || "");
       const onDown = (e) => {
         const x = pointX(e);
+        if (!isTouchEvt(e)) { showAt(x); return; }
         if (pressTimer) clearTimeout(pressTimer);
         pressTimer = setTimeout(() => { active = true; showAt(x); }, 260);
       };
-      const onMove = (e) => { if (!active) return; if (e.cancelable) e.preventDefault(); showAt(pointX(e)); };
+      const onMove = (e) => {
+        if (!isTouchEvt(e)) { showAt(pointX(e)); return; }
+        if (!active) return;
+        if (e.cancelable) e.preventDefault();
+        showAt(pointX(e));
+      };
+      const onUp = (e) => { if (isTouchEvt(e)) hideTip(); };
       plot.addEventListener("pointerdown", onDown);
       plot.addEventListener("pointermove", onMove);
-      plot.addEventListener("pointerup", hideTip);
+      plot.addEventListener("pointerup", onUp);
       plot.addEventListener("pointercancel", hideTip);
       plot.addEventListener("pointerleave", hideTip);
       plot.addEventListener("touchstart", onDown, { passive: true });
       plot.addEventListener("touchmove", onMove, { passive: false });
-      plot.addEventListener("touchend", hideTip);
+      plot.addEventListener("touchend", onUp);
       plot.addEventListener("touchcancel", hideTip);
       plot.addEventListener("contextmenu", (e) => { if (active) e.preventDefault(); });
     };
