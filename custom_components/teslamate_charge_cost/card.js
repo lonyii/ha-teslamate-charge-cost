@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.57";
+const CARD_JS_VERSION = "1.2.58";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -239,14 +239,15 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-/* 地图铺满整个卡片：无边框、无内边距，底图铺到圆角边缘 */
-.tmcc-map-card{padding:0;border:0;overflow:hidden;cursor:pointer;border-radius:14px;box-shadow:none}
+/* 底图即模块边界：取消卡片边框/背景/内边距，负 margin 顶到弹窗左右边缘，底图铺满、自身圆角裁切 */
+.tmcc-map-card{padding:0;border:0;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px;margin:0 -12px;width:calc(100% + 24px)}
 .tmcc-map-card:hover{filter:brightness(.97)}
-.tmcc-map-thumb{position:relative;height:200px;width:100%;background:var(--secondary-background-color);overflow:hidden;border-radius:14px}
+.tmcc-map-thumb{position:relative;height:200px;width:100%;background:transparent;overflow:hidden;border-radius:14px}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到圆角 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px;overflow:hidden}
 @media (max-width:600px){
-  .tmcc-map-card,.tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
+  .tmcc-map-card{margin:0 -10px;width:calc(100% + 20px);border-radius:12px}
+  .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
 }
 /* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
    容器宽高=图标尺寸(32)，锚点设在细线末端的小圆点处（距容器顶 48px） */
@@ -257,8 +258,8 @@ function ensureStyle() {
 .tmcc-car-stem{position:absolute;left:50%;top:32px;transform:translateX(-50%);width:2px;height:16px;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.7);border-radius:1px}
 /* 定位点小圆点：位于容器顶往下 48px，即 marker 锚点 */
 .tmcc-car-pin{position:absolute;left:50%;top:48px;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(30,136,229,.95),0 0 6px rgba(0,0,0,.8)}
-/* 地点文字：更小字号 + 四周黑色扩散阴影 */
-.tmcc-car-label{position:absolute;left:50%;top:56px;transform:translateX(-50%);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.3;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000,1px 1px 3px #000,-1px -1px 3px #000,1px -1px 3px #000,-1px 1px 3px #000;text-align:center;font-weight:500}
+/* 地点标签：深色磨砂胶囊 + 细描边 + 柔和投影，精致高级 */
+.tmcc-car-label{position:absolute;left:50%;top:57px;transform:translateX(-50%);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.4;color:rgba(255,255,255,.96);text-align:center;font-weight:500;letter-spacing:.2px;padding:3px 9px;border-radius:999px;background:rgba(18,22,30,.68);border:1px solid rgba(255,255,255,.16);box-shadow:0 2px 8px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-sizing:border-box}
 /* 地图开启时：地图 → 费用设置 → 充电信息 → 其余 */
 .tmcc-bd.map-on > *{order:3}
 .tmcc-bd.map-on #tmcc-map-card{order:0}
