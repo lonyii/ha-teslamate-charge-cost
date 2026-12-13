@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.0";
+const CARD_JS_VERSION = "2.0.1";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -239,14 +239,14 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-/* 底图即模块边界：取消卡片边框/背景/内边距，负 margin 顶到弹窗左右边缘，底图铺满、自身圆角裁切 */
-.tmcc-map-card{padding:0;border:0;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px;margin:0 -12px;width:calc(100% + 24px)}
+/* 底图即模块边界：与其他模块等宽，取消卡片边框/背景/内边距，底图铺满、自身圆角裁切 */
+.tmcc-map-card{padding:0;border:0;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
 .tmcc-map-card:hover{filter:brightness(.97)}
 .tmcc-map-thumb{position:relative;height:200px;width:100%;background:transparent;overflow:hidden;border-radius:14px}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到圆角 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px;overflow:hidden}
 @media (max-width:600px){
-  .tmcc-map-card{margin:0 -10px;width:calc(100% + 20px);border-radius:12px}
+  .tmcc-map-card{border-radius:12px}
   .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
 }
 /* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
