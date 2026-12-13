@@ -8,11 +8,29 @@ function esc(value) {
   })[c]);
 }
 
-function shortDate(value) {
+function fmtDay(value) {
   if (!value) return "-";
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value).slice(0, 16);
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function fmtTime(value) {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function fmtDayRange(start, end) {
+  const s = fmtDay(start);
+  const e = fmtDay(end);
+  return s === e ? s : `${s} – ${e}`;
+}
+
+function fmtDuration(min) {
+  const m = Math.max(0, Number(min) || 0);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
 function ensureStyle() {
@@ -28,29 +46,48 @@ function ensureStyle() {
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
 
-.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit}
-.tmcc-panel{width:min(480px,100%);max-height:90vh;overflow:auto;background:var(--card-background-color);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box}
-.tmcc-hd{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--divider-color)}
+@keyframes tmccFade{from{opacity:0}to{opacity:1}}
+@keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes tmccPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes tmccSlide{from{transform:translateY(100%)}to{transform:none}}
+.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;animation:tmccFade .18s ease-out}
+.tmcc-overlay.tmcc-closing{animation:tmccFadeOut .15s ease-in forwards}
+.tmcc-panel{width:min(460px,100%);max-height:90vh;overflow:auto;background:#f2f3f5;color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1)}
+.tmcc-hd{display:flex;align-items:center;gap:10px;padding:16px 18px}
 .tmcc-hd-t{flex:1;font-size:16px;font-weight:600}
-.tmcc-x{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:18px;line-height:1}
-.tmcc-bd{padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.tmcc-x{width:30px;height:30px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:19px;line-height:1}
+.tmcc-bd{padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.tmcc-card{background:var(--card-background-color,#fff);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.tmcc-card-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.tmcc-card-t svg{width:18px;height:18px;flex:none;color:var(--primary-color)}
+.tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.tmcc-stat{display:flex;flex-direction:column;gap:3px}
+.tmcc-stat-k{font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px}
+.tmcc-stat-k svg{width:14px;height:14px;flex:none}
+.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word}
+.tmcc-stat-v.sm{font-size:13px;font-weight:500}
+.tmcc-bar{height:1px;background:var(--divider-color);margin:1px 0}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 .tmcc-sel{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box}
-.tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.tmcc-cell{padding:10px 12px;border-radius:10px;background:var(--secondary-background-color)}
-.tmcc-cell-k{font-size:11px;color:var(--secondary-text-color)}
-.tmcc-cell-v{font-size:14px;margin-top:3px;line-height:1.4;word-break:break-word}
+.tmcc-soc{padding:12px 14px;border-radius:12px;background:var(--secondary-background-color)}
+.tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:9px}
+.tmcc-soc-top b{font-size:13px;color:var(--primary-text-color);font-weight:600}
+.tmcc-soc-track{position:relative;height:9px;border-radius:5px;background:rgba(0,0,0,.08);overflow:hidden}
+.tmcc-soc-fill{position:absolute;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#4aa3e0,#57c08a)}
+.tmcc-soc-foot{display:flex;justify-content:space-between;margin-top:7px;font-size:11px;color:var(--secondary-text-color)}
+.tmcc-hint{font-size:11px;color:var(--secondary-text-color);margin-top:2px}
 .tmcc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:var(--secondary-background-color)}
 .tmcc-seg-b{padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
 .tmcc-seg-b[data-active="1"]{background:var(--primary-color);color:#fff;font-weight:500}
 .tmcc-inrow{display:flex;align-items:center;gap:10px}
 .tmcc-in{flex:1;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box;min-width:0}
 .tmcc-unit{font-size:13px;color:var(--secondary-text-color);white-space:nowrap}
-.tmcc-sum{display:flex;align-items:baseline;justify-content:space-between;padding:14px 16px;border-radius:12px;background:var(--secondary-background-color)}
+.tmcc-hint{font-size:11px;color:var(--secondary-text-color);margin-top:2px}
+.tmcc-sum{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(74,163,224,.12),rgba(87,192,138,.12))}
 .tmcc-sum-k{font-size:13px;color:var(--secondary-text-color)}
-.tmcc-sum-v{font-size:24px;font-weight:600;color:var(--primary-color)}
-.tmcc-ft{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--divider-color)}
+.tmcc-sum-v{font-size:24px;font-weight:700;color:var(--primary-color)}
+.tmcc-ft{display:flex;justify-content:flex-end;gap:10px;padding:12px 14px 16px}
 .tmcc-act{padding:10px 20px;border-radius:10px;font:inherit;font-size:14px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
 .tmcc-act-ghost{background:transparent;color:var(--primary-text-color);border-color:var(--divider-color)}
 .tmcc-act-primary{background:var(--primary-color);color:#fff}
@@ -63,7 +100,7 @@ function ensureStyle() {
 .tmcc-ed-r input[type=checkbox]{width:18px;height:18px;accent-color:var(--primary-color);cursor:pointer}
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
-  .tmcc-panel{width:100%;max-height:88vh;border-radius:18px 18px 0 0}
+  .tmcc-panel{width:100%;max-height:88vh;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
   .tmcc-bd{padding:16px}
 }`;
   document.head.appendChild(style);
@@ -256,25 +293,46 @@ class TeslaMateChargeCostCard extends HTMLElement {
             <label>充电记录</label>
             <select class="tmcc-sel"></select>
           </div>
-          <div class="tmcc-info"></div>
-          <div class="tmcc-fld">
-            <label>计价方式</label>
-            <div class="tmcc-seg">
-              <button class="tmcc-seg-b" data-mode="total" data-active="1">总共</button>
-              <button class="tmcc-seg-b" data-mode="per_kwh">每度电</button>
-              <button class="tmcc-seg-b" data-mode="per_minute">每分钟</button>
+
+          <div class="tmcc-card">
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>充电信息</span>
             </div>
+            <div class="tmcc-info" id="tmcc-detail"></div>
+            <div class="tmcc-bar"></div>
+            <div class="tmcc-soc" id="tmcc-soc"></div>
           </div>
-          <div class="tmcc-fld">
-            <label class="tmcc-price-lab">总金额</label>
-            <div class="tmcc-inrow">
-              <input class="tmcc-in" type="number" min="0" step="0.01" value="0">
-              <span class="tmcc-unit">元</span>
+
+          <div class="tmcc-card">
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>充电统计</span>
             </div>
+            <div class="tmcc-info" id="tmcc-stats"></div>
           </div>
-          <div class="tmcc-sum">
-            <span class="tmcc-sum-k">预计写入</span>
-            <span class="tmcc-sum-v">¥0.00</span>
+
+          <div class="tmcc-card">
+            <div class="tmcc-fld">
+              <label>计价方式</label>
+              <div class="tmcc-seg">
+                <button class="tmcc-seg-b" data-mode="total" data-active="1">总共</button>
+                <button class="tmcc-seg-b" data-mode="per_kwh">每度电</button>
+                <button class="tmcc-seg-b" data-mode="per_minute">每分钟</button>
+              </div>
+            </div>
+            <div class="tmcc-fld">
+              <label class="tmcc-price-lab">总金额</label>
+              <div class="tmcc-inrow">
+                <input class="tmcc-in" type="number" min="0" step="0.01" value="0">
+                <span class="tmcc-unit">元</span>
+              </div>
+              <div class="tmcc-hint">切换方式时按当前金额自动换算单价</div>
+            </div>
+            <div class="tmcc-sum">
+              <span class="tmcc-sum-k">预计写入</span>
+              <span class="tmcc-sum-v">¥0.00</span>
+            </div>
           </div>
         </div>
         <div class="tmcc-ft">
@@ -289,7 +347,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     charges.forEach((c, index) => {
       const option = document.createElement("option");
       option.value = String(index);
-      option.textContent = `#${c.charge_id} · ${shortDate(c.start_date)} · ${c.address || "未知地点"}`;
+      option.textContent = `#${c.charge_id} · ${fmtDay(c.start_date)} ${fmtTime(c.start_date)} · ${c.address || "未知地点"}`;
       select.appendChild(option);
     });
 
@@ -297,49 +355,123 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const unit = overlay.querySelector(".tmcc-unit");
     const priceLab = overlay.querySelector(".tmcc-price-lab");
     const amount = overlay.querySelector(".tmcc-sum-v");
-    const info = overlay.querySelector(".tmcc-info");
+    const detailEl = overlay.querySelector("#tmcc-detail");
+    const socEl = overlay.querySelector("#tmcc-soc");
+    const statsEl = overlay.querySelector("#tmcc-stats");
     let mode = "total";
 
-    // 切换记录/模式时重置输入：总共模式显示该记录已有费用（无则 0），单价模式给默认值
-    const resetInput = () => {
-      const c = charges[Number(select.value) || 0];
+    const ico = {
+      calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+      clock: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      hourglass: '<svg viewBox="0 0 24 24" fill="none" stroke="#9b7ede" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M6 2v6l6 6-6 6v2M18 2v6l-6 6 6 6v2"/></svg>',
+      bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+      leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16Z"/><path d="M4 21c3-6 7-9 12-11"/></svg>',
+      coin: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 1-3 2.5s1.3 2.5 3 2.5 3 1 3 2.5-1.3 2.5-3 2.5a3 3 0 0 1-3-1.5M12 6v12"/></svg>',
+      gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="#57c08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 16 9"/><path d="M3.5 18a9 9 0 1 1 17 0"/><circle cx="12" cy="14" r="1.4"/></svg>',
+    };
+    const stat = (k, kIco, v, small) => `<div class="tmcc-stat"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}</div></div>`;
+
+    const currentCharge = () => charges[Number(select.value) || 0];
+
+    // 当前预览金额（口径与 TeslaMate 服务端一致：每度电按 max(用能,充入)）
+    const currentAmount = () => {
+      const c = currentCharge();
+      if (!c) return 0;
+      const value = Number(input.value) || 0;
+      const base = Math.max(Number(c.energy_used) || 0, Number(c.energy_added) || 0);
+      return mode === "total" ? value : mode === "per_kwh" ? value * base : value * (Number(c.duration_min) || 0);
+    };
+
+    // 以指定金额反推某模式下的输入值：金额保持不变，单价自动换算（不固定）
+    const applyAmount = (amt, targetMode) => {
+      const c = currentCharge();
       if (!c) return;
-      if (mode === "total") {
-        input.value = c.cost ? String(c.cost) : "0";
+      const base = Math.max(Number(c.energy_used) || 0, Number(c.energy_added) || 0);
+      const minutes = Number(c.duration_min) || 0;
+      if (targetMode === "total") {
+        input.value = amt.toFixed(2);
+      } else if (targetMode === "per_kwh") {
+        input.value = base > 0 ? (amt / base).toFixed(2) : "0";
       } else {
-        input.value = "1.20";
+        input.value = minutes > 0 ? (amt / minutes).toFixed(2) : "0";
       }
     };
 
     const update = () => {
-      const c = charges[Number(select.value) || 0];
+      const c = currentCharge();
       if (!c) return;
-      const value = Number(input.value) || 0;
-      const base = Math.max(Number(c.energy_used) || 0, Number(c.energy_added) || 0);
-      const total = mode === "total" ? value : mode === "per_kwh" ? value * base : value * (Number(c.duration_min) || 0);
+      const total = currentAmount();
       amount.textContent = "¥" + total.toFixed(2);
       unit.textContent = mode === "total" ? "元" : mode === "per_kwh" ? "元/度" : "元/分钟";
       priceLab.textContent = mode === "total" ? "总金额" : "单价";
 
-      const cells = [];
-      const cell = (k, v) => `<div class="tmcc-cell"><div class="tmcc-cell-k">${k}</div><div class="tmcc-cell-v">${v}</div></div>`;
-      cells.push(cell("时间", `${esc(shortDate(c.start_date))} – ${esc(shortDate(c.end_date))}`));
-      cells.push(cell("时长", `${esc(c.duration_min)} 分钟`));
-      if (c.address) cells.push(cell("地点", esc(c.address)));
-      if (c.soc_start !== null && c.soc_start !== undefined) cells.push(cell("SOC", `${esc(c.soc_start)}% → ${esc(c.soc_end)}%`));
-      if (c.energy_added !== null && c.energy_added !== undefined) cells.push(cell("充入", `${esc(c.energy_added)} kWh`));
-      if (c.energy_used !== null && c.energy_used !== undefined) cells.push(cell("用能", `${esc(c.energy_used)} kWh`));
-      info.innerHTML = cells.join("");
+      // 充电信息
+      const detail = [];
+      detail.push(stat("日期", ico.calendar, esc(fmtDayRange(c.start_date, c.end_date)), true));
+      detail.push(stat("时间", ico.clock, `${esc(fmtTime(c.start_date))} – ${esc(fmtTime(c.end_date))}`));
+      detail.push(stat("充电时长", ico.hourglass, fmtDuration(c.duration_min)));
+      if (c.address) detail.push(stat("地点", ico.bolt, esc(c.address), true));
+      detailEl.innerHTML = detail.join("");
+
+      // SOC 渐变进度条 + 增量/效率
+      const s0 = Number(c.soc_start);
+      const s1 = Number(c.soc_end);
+      const hasSoc = c.soc_start !== null && c.soc_start !== undefined && !Number.isNaN(s0);
+      if (hasSoc) {
+        const s = Math.max(0, Math.min(100, s0));
+        const e = Math.max(0, Math.min(100, Number.isNaN(s1) ? s0 : s1));
+        const left = Math.min(s, e);
+        const width = Math.abs(e - s);
+        const delta = e - s;
+        let foot = "";
+        const added = Number(c.energy_added);
+        const used = Number(c.energy_used);
+        const kwh = !Number.isNaN(used) && used > 0 ? used : added;
+        const mins = Number(c.duration_min) || 0;
+        if (!Number.isNaN(kwh) && kwh > 0) {
+          const pctPerHour = mins > 0 ? (delta / (mins / 60)).toFixed(1) : "0.0";
+          foot = `<span>电量增加 ${delta > 0 ? "+" : ""}${delta.toFixed(0)}%</span><span>${pctPerHour}%/h · ${kwh.toFixed(1)} kWh</span>`;
+        } else {
+          foot = `<span>电量变化 ${delta > 0 ? "+" : ""}${delta.toFixed(0)}%</span>`;
+        }
+        socEl.innerHTML = `
+          <div class="tmcc-soc-top"><span>电量变化</span><b>${esc(c.soc_start)}% → ${esc(c.soc_end)}%</b></div>
+          <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:${left}%;width:${width}%"></div></div>
+          <div class="tmcc-soc-foot">${foot}</div>`;
+      } else {
+        socEl.innerHTML = "";
+      }
+
+      // 充电统计
+      const added = Number(c.energy_added);
+      const used = Number(c.energy_used);
+      const stats = [];
+      if (!Number.isNaN(added)) stats.push(stat("充入电量", ico.bolt, `${added.toFixed(1)} kWh`));
+      if (!Number.isNaN(used)) stats.push(stat("消耗电量", ico.leaf, `${used.toFixed(1)} kWh`));
+      const curCost = Number(c.cost);
+      stats.push(stat("费用", ico.coin, `¥${(!Number.isNaN(curCost) ? curCost : 0).toFixed(2)}`));
+      if (!Number.isNaN(added) && added > 0 && !Number.isNaN(used) && used > 0) {
+        const eff = (added / used) * 100;
+        stats.push(stat("效率", ico.gauge, `${eff.toFixed(1)}%`));
+      }
+      statsEl.innerHTML = stats.join("");
     };
 
-    select.addEventListener("change", () => { resetInput(); update(); });
+    // 切换记录：以该记录已有费用为基准，按当前模式反推输入
+    select.addEventListener("change", () => {
+      const c = currentCharge();
+      applyAmount(Number(c && c.cost) || 0, mode);
+      update();
+    });
     input.addEventListener("input", update);
+    // 切换方式：以当前金额为基准反推单价，金额不跳变
     overlay.querySelectorAll(".tmcc-seg-b").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const amt = currentAmount();
         mode = btn.dataset.mode;
         overlay.querySelectorAll(".tmcc-seg-b").forEach((b) => b.removeAttribute("data-active"));
         btn.setAttribute("data-active", "1");
-        resetInput();
+        applyAmount(amt, mode);
         update();
       });
     });
@@ -349,7 +481,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (e.target === overlay) this.closeDialog();
     });
     overlay.querySelector(".tmcc-save").addEventListener("click", async () => {
-      const c = charges[Number(select.value) || 0];
+      const c = currentCharge();
       const btn = overlay.querySelector(".tmcc-save");
       btn.disabled = true;
       try {
@@ -364,13 +496,19 @@ class TeslaMateChargeCostCard extends HTMLElement {
         btn.disabled = false;
       }
     });
-    resetInput();
+    // 初始：总共模式，显示该记录已有费用（无则 0）
+    const first = currentCharge();
+    input.value = first && first.cost ? Number(first.cost).toFixed(2) : "0.00";
     update();
   }
 
   closeDialog() {
-    if (this._dialog && this._dialog.parentNode) this._dialog.parentNode.removeChild(this._dialog);
+    const dlg = this._dialog;
+    if (!dlg) return;
     this._dialog = null;
+    if (!dlg.parentNode) return;
+    dlg.classList.add("tmcc-closing");
+    setTimeout(() => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); }, 160);
   }
 }
 
