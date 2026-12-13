@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TeslaMate 充电费用",
+        "description": "填写 TeslaMateApi（只读）和 TeslaMate Web UI（写入）的连接信息。所有密码只保存在 Home Assistant 配置中。",
+        "data": {
+          "api_url": "TeslaMateApi 地址",
+          "api_username": "TeslaMateApi 用户名",
+          "api_password": "TeslaMateApi 密码",
+          "base_url": "TeslaMate Web UI 地址",
+          "username": "Web UI 用户名",
+          "password": "Web UI 密码",
+          "car_id": "车辆 ID（默认 1）"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect_api": "无法连接 TeslaMateApi，请检查地址和账号",
+      "cannot_connect_web": "无法连接 TeslaMate Web UI，请检查地址和账号",
+      "invalid_car": "车辆 ID 不存在或无法读取充电记录"
+    },
+    "abort": {
+      "already_configured": "该车辆已配置"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TeslaMate Charge Cost",
+        "description": "Enter TeslaMateApi (read) and TeslaMate Web UI (write) details. Passwords are stored only in Home Assistant.",
+        "data": {
+          "api_url": "TeslaMateApi URL",
+          "api_username": "TeslaMateApi username",
+          "api_password": "TeslaMateApi password",
+          "base_url": "TeslaMate Web UI URL",
+          "username": "Web UI username",
+          "password": "Web UI password",
+          "car_id": "Car ID (default 1)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect_api": "Cannot connect to TeslaMateApi",
+      "cannot_connect_web": "Cannot connect to TeslaMate Web UI",
+      "invalid_car": "Car not found or charges unreadable"
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  }
+}

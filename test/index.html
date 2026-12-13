@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeslaMate 充电费用卡片 - 测试页面</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6}
+    code{background:#eee;padding:2px 5px;border-radius:4px}
+    .demo{border:1px solid #ddd;border-radius:12px;padding:16px;margin-top:24px}
+  </style>
+</head>
+<body>
+  <h1>TeslaMate 充电费用卡片测试</h1>
+  <p>这是一个不依赖 Home Assistant 的模拟页面，用来预览弹窗样式和金额计算。数据均为示例。</p>
+  <p>界面对应 YAML：</p>
+  <pre><code>type: custom:teslamate-charge-cost-card
+title: 登记充电费用</code></pre>
+  <div class="demo" id="demo"></div>
+
+  <script src="../www/teslamate-charge-cost-card.js"></script>
+  <script>
+    const mockCharges = [
+      {
+        charge_id: 103,
+        start_date: "2026-12-12T12:21:02+08:00",
+        end_date: "2026-12-12T13:12:30+08:00",
+        address: "白马大道 5号 金溪县青少年宫 , 抚州市",
+        energy_added: 35.36,
+        energy_used: 39.71,
+        duration_min: 51,
+        soc_start: 42,
+        soc_end: 100,
+        cost: 0
+      },
+      {
+        charge_id: 91,
+        start_date: "2026-11-21T09:16:00+08:00",
+        end_date: "2026-11-21T09:18:00+08:00",
+        address: "S46抚吉高速 临崇服务区 , 抚州市",
+        energy_added: 0,
+        energy_used: 0,
+        duration_min: 2,
+        soc_start: 30,
+        soc_end: 29,
+        cost: 0
+      }
+    ];
+
+    const hass = {
+      callWS: async (msg) => {
+        console.log("callWS", msg);
+        return { charges: mockCharges };
+      },
+      callService: async (domain, service, data) => {
+        console.log("callService", domain, service, data);
+        alert("模拟写入成功：\n" + JSON.stringify(data, null, 2));
+      }
+    };
+
+    const card = document.createElement("teslamate-charge-cost-card");
+    card.setConfig({ title: "登记充电费用" });
+    card.hass = hass;
+    document.getElementById("demo").appendChild(card);
+  </script>
+</body>
+</html>

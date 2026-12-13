@@ -1,0 +1,40 @@
+set_cost:
+  name: 登记充电费用
+  description: 通过 TeslaMate Web UI 官方表单写入一次充电的费用
+  fields:
+    charge_id:
+      name: 充电记录 ID
+      description: TeslaMate 的 charging_process id
+      required: true
+      example: 103
+      selector:
+        number:
+          min: 1
+          mode: box
+    mode:
+      name: 计价方式
+      description: total=总金额，per_kwh=每度电单价，per_minute=每分钟单价
+      required: true
+      default: total
+      selector:
+        select:
+          options:
+            - total
+            - per_kwh
+            - per_minute
+    value:
+      name: 数值
+      description: 总金额或单价，取决于计价方式
+      required: true
+      example: 1.2
+      selector:
+        number:
+          min: 0
+          step: 0.01
+          mode: box
+    config_entry_id:
+      name: 配置条目 ID
+      description: 多车辆时指定配置条目，留空使用第一个
+      required: false
+      selector:
+        text:
