@@ -8,6 +8,7 @@
 - 默认只用一组 TeslaMate Web UI 账号即可读写；TeslaMateApi 字段保留为选填，填上后可显示充入电量和 SOC
 - 认证信息只在 Home Assistant 配置页面填写，不写入 YAML，仓库中不含任何密码
 - 写入走 TeslaMate Web UI 自带的费用编辑表单（Phoenix LiveView），不需要数据库账号
+- 可选的充电位置地图模块：高德地图（自动把 GPS 坐标转成国内 GCJ-02 坐标系）或 CartoDB（原始坐标、免费无需 Key），跟随 HA 明暗主题切换底图；点击缩略图弹出全屏可缩放/拖动地图
 
 ## 依赖说明（TeslaMate 与 TeslaMateApi）
 
@@ -77,6 +78,17 @@
 - **状态实体**（选填）：如 `sensor.xxx`，磁贴副标题显示该实体的状态与单位
 - **副标题**（选填）：自定义副标题文字，优先于状态实体
 - **电池容量**（选填，默认 60 kWh）：Web UI-only 模式读不到 SOC，弹窗里用「本次充电量 ÷ 电池容量」估算显示进度条，填你的车型实际容量可让估算更准；填了 TeslaMateApi 时会显示真实 SOC 变化，此值不影响。
+
+### 地图模块（可选）
+
+在卡片图形编辑器的「地图（可选）」分组里配置，弹窗顶部会显示当前充电位置的缩略地图，点击可弹出全屏可缩放/拖动的地图：
+
+- **底图服务**：
+  - **关闭**（默认）：不显示地图。
+  - **高德地图**：需在高德开放平台申请「Web端(JS API)」类型的 Key 与配套安全密钥 jsCode，填到下面两项。国内 GPS 坐标会自动通过内置的 GCJ-02 算法转换成高德坐标系后再打点（对齐高德底图，境外坐标不转换）。底图随 HA 明暗主题切换 `normal` / `dark` 样式。
+  - **CartoDB**：免费、无需 Key，直接使用 TeslaMate 记录的原始 WGS-84 坐标；底图随主题切换 `light_all` / `dark_all`。
+- **高德 Web端 Key / 安全密钥 jsCode**：仅高德模式需要；脚本从 `webapi.amap.com` 按需加载，CartoDB 底图脚本从 `unpkg.com` 加载。
+- 坐标来源：TeslaMate 充电记录自带的经纬度（Web UI `/charge-cost/:id` 页或 TeslaMateApi 均可），无坐标的记录不显示地图。
 
 如果你的 HA 使用 YAML 模式管理 Lovelace 资源，自动注册会跳过，请手动在 `configuration.yaml` 的 `lovelace.resources` 里添加：
 
