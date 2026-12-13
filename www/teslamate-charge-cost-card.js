@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.2";
+const CARD_JS_VERSION = "2.0.3";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -239,19 +239,20 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-/* 底图即模块边界：与其他模块等宽，取消卡片边框/背景/内边距，底图铺满、自身圆角裁切 */
-.tmcc-map-card{padding:0;border:0;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
+/* 底图即模块边界：与其他模块等宽（保留 1px 透明边框占位），底图铺满、自身圆角裁切 */
+.tmcc-map-card{padding:0;border:1px solid transparent;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
 .tmcc-map-card:hover{filter:brightness(.97)}
-.tmcc-map-thumb{position:relative;height:200px;width:100%;background:transparent;overflow:hidden;border-radius:14px}
+.tmcc-map-thumb{position:relative;height:202px;width:calc(100% + 2px);margin:-1px;background:transparent;overflow:hidden;border-radius:14px}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到圆角 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px;overflow:hidden}
 @media (max-width:600px){
   .tmcc-map-card{border-radius:12px}
   .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
 }
-/* 高德夜间兜底：不依赖高德样式授权，用滤镜把瓦片层强制变暗色。
-   仅作用于瓦片/矢量层，避免影响自定义车标 marker（marker 内再做反向滤镜还原）。 */
-.tmcc-amap-night .amap-tile-container,.tmcc-amap-night .amap-tile-ow,.tmcc-amap-night .amap-vector-layer{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.75)}
+/* 高德夜间兜底：对整个高德容器做滤镜强制变暗（作用于容器本身，无论内部 canvas/瓦片如何渲染都生效）。
+   车标 marker 用反向滤镜还原颜色，保证图标仍是蓝色。 */
+.tmcc-amap-night .amap-container{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.95) saturate(.85)}
+.tmcc-amap-night .tmcc-car-marker{filter:invert(1) hue-rotate(180deg)}
 /* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
    容器宽高=图标尺寸(32)，锚点设在细线末端的小圆点处（距容器顶 48px） */
 .tmcc-car-marker{position:relative;width:32px;height:32px;overflow:visible}
