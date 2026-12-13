@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.4";
+const CARD_JS_VERSION = "2.1.5";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -235,8 +235,12 @@ function ensureStyle() {
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
-.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:calc(100% + 30px);min-height:20px;margin:0 -15px;padding:2px 15px;border-radius:0;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
+.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:auto;min-height:20px;margin:0 -15px;padding:2px 15px;border-radius:0;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
 .tmcc-chart-info.show{visibility:visible}
+/* 图表静态图例：蓝=电量%、绿=功率kW、橙=电池加热 */
+.tmcc-chart-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:4px 0 0;color:var(--secondary-text-color);font-size:11px}
+.tmcc-chart-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tmcc-chart-legend i{width:8px;height:8px;border-radius:50%;flex:none}
 .tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:700;font-style:italic;font-size:13px;white-space:nowrap}
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
@@ -1411,6 +1415,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
         + (socLine ? `<polyline points="${socLine}" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : "")
         + `<g class="tmcc-cross" style="display:none"><line class="tmcc-cross-v" y1="${padT}" y2="${(padT + ph).toFixed(1)}" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="3 2"/><circle class="tmcc-cross-soc" r="3.2" fill="#4a90d9" stroke="#fff" stroke-width="1"/><circle class="tmcc-cross-pow" r="3.2" fill="#57c08a" stroke="#fff" stroke-width="1"/></g>`
         + `</svg>`
+        + `</div>`
+        + `<div class="tmcc-chart-legend">`
+        + `<span><i style="background:#4a90d9"></i>电量 %</span>`
+        + `<span><i style="background:#57c08a"></i>功率 kW</span>`
+        + `<span><i style="background:#e8913c"></i>电池加热</span>`
         + `</div>`;
       chartCard.hidden = false;
 
