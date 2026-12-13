@@ -33,6 +33,30 @@ class TeslaMateChargeCostCard extends HTMLElement {
     this._dialog = null;
   }
 
+  static getConfig() {
+    const labels = {
+      title: "标题",
+      limit: "最多显示条数",
+      only_zero_cost: "只显示零费用记录",
+    };
+    return {
+      schema: [
+        { name: "title", selector: { text: {} } },
+        {
+          name: "limit",
+          selector: { number: { min: 1, max: 100, mode: "box" } },
+        },
+        { name: "only_zero_cost", selector: { boolean: {} } },
+      ],
+      computeLabel: (schema) => labels[schema.name] || schema.name,
+      computeHelper: (schema) => {
+        if (schema.name === "limit") return "默认 20 条";
+        if (schema.name === "only_zero_cost") return "关闭后显示所有充电记录";
+        return undefined;
+      },
+    };
+  }
+
   connectedCallback() {
     this.render();
   }
@@ -70,7 +94,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   async open() {
     if (!this._hass) {
-      alert("Home Assistant 尚未就绪");
+      console.warn("TeslaMate charge cost card: Home Assistant is not ready in editor preview");
       return;
     }
     let charges = [];
