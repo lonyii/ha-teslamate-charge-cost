@@ -69,11 +69,12 @@ subtitle: ""                    # 可选，自定义副标题（优先于 entity
 
 ### 作为徽章（badge）显示
 
-v1.2.16 起支持放进视图顶部的徽章区，渲染为紧凑胶囊（图标 + 标题/状态），点击同样弹出登记窗口：
+v1.2.16 起支持放进视图顶部的徽章区，v1.2.27 起外观与 HA 原生徽章完全一致（透明背景、16px 图标、14px 常规字重、3px 间距），点击弹出登记窗口：
 
 ```yaml
 badges:
   - type: custom:teslamate-charge-cost-card
+    name: 充电费用
     title: 充电费用
 ```
 
@@ -84,8 +85,11 @@ type: heading
 heading: Tesla
 badges:
   - type: custom:teslamate-charge-cost-card
+    name: 充电费用
     title: 充电费用
 ```
+
+**务必配置 `name`**：HA 徽章编辑器用 `name` 作为列表显示名称，不填就只会显示 `custom:teslamate-charge-cost-card`。图形配置页里填写"名称 / 标题"会自动同时写入 `name` 和 `title`。
 
 若编辑器提示"不支持可视化编辑器 / badges 选项不可用"，属正常现象（自定义徽章无法可视化编辑），直接用 YAML 配置即可，不影响显示。
 

@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.26";
+const CARD_JS_VERSION = "1.2.27";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -47,12 +47,13 @@ function ensureStyle() {
 .tmcc-tile-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
-/* 徽章(badge)模式：紧凑胶囊外观 */
-.tmcc-badge{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:17px;background:var(--card-background-color,#fff);color:var(--primary-text-color);cursor:pointer;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.16);transition:background .15s;box-sizing:border-box}
-.tmcc-badge:hover{background:var(--secondary-background-color,#eee)}
-.tmcc-badge-ic{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--primary-color)}
-.tmcc-badge-ic svg{width:20px;height:20px;flex:none}
-.tmcc-badge-state{font-size:13px;font-weight:600;line-height:1}
+/* 徽章(badge)模式：完全沿用 HA 原生 ha-heading-badge 的样式
+   原生规则：transparent 背景 / 无圆角 / 14px 常规字重 / 16px 图标 / 3px 间距 */
+.tmcc-badge{display:inline-flex;align-items:center;gap:3px;padding:0;background:transparent;color:var(--ha-heading-badge-text-color,var(--secondary-text-color,#5e5e5e));font-size:var(--ha-heading-badge-font-size,var(--ha-font-size-m,14px));font-weight:var(--ha-heading-badge-font-weight,400);line-height:var(--ha-heading-badge-line-height,20px);letter-spacing:.1px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:opacity .15s}
+.tmcc-badge:hover{opacity:.78}
+.tmcc-badge-ic{width:16px;height:16px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--icon-color,inherit)}
+.tmcc-badge-ic svg{width:16px;height:16px;flex:none}
+.tmcc-badge-state{font-size:inherit;font-weight:inherit;line-height:inherit}
 
 @keyframes tmccFade{from{opacity:0}to{opacity:1}}
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
@@ -112,9 +113,13 @@ function ensureStyle() {
 .tmcc-soc-track{position:relative;height:6px;border-radius:3px;background:rgba(128,128,128,.28);overflow:hidden}
 .tmcc-soc-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4aa3e0,#57c08a)}
 .tmcc-hint{font-size:11px;color:var(--secondary-text-color);margin-top:0}
-.tmcc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:9px;background:var(--secondary-background-color)}
-.tmcc-seg-b{padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
-.tmcc-seg-b[data-active="1"]{background:var(--primary-color);color:#fff;font-weight:500}
+/* 计价方式：带滑动指示器的分段控件，切换时滑块平滑移动 */
+.tmcc-seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:var(--secondary-background-color);overflow:hidden}
+.tmcc-seg-ind{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 16px)/3);border-radius:7px;background:var(--primary-color);box-shadow:0 2px 6px rgba(0,0,0,.16);pointer-events:none;transition:transform .3s cubic-bezier(.34,1.2,.64,1)}
+.tmcc-seg[data-mode="per_kwh"] .tmcc-seg-ind{transform:translateX(calc(100% + 4px))}
+.tmcc-seg[data-mode="per_minute"] .tmcc-seg-ind{transform:translateX(calc(200% + 8px))}
+.tmcc-seg-b{position:relative;z-index:1;padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:color .25s ease}
+.tmcc-seg-b[data-active="1"]{background:transparent;color:#fff;font-weight:600}
 .tmcc-inrow{display:flex;align-items:center;gap:10px}
 .tmcc-in{flex:1;height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box;min-width:0}
 .tmcc-unit{font-size:13px;color:var(--secondary-text-color);white-space:nowrap}
@@ -145,15 +150,18 @@ function ensureStyle() {
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
   .tmcc-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
-  /* 手机端弹窗固定全屏高度；中间内容区超出时自行滚动，底栏始终固定可见 */
-  .tmcc-hd{padding:8px 14px}
-  .tmcc-bd{gap:8px;padding:3px 12px 8px;justify-content:space-between}
-  .tmcc-card{padding:10px 12px;gap:8px}
-  .tmcc-info{gap:8px 12px}
+  /* 手机端：内容自然聚拢、上下留白均衡；内容超出时退回顶部对齐并可滚动 */
+  .tmcc-hd{padding:8px 14px 5px}
+  .tmcc-bd{gap:8px;padding:2px 10px 8px;justify-content:safe center}
+  .tmcc-card{padding:9px 12px;gap:7px;border-radius:12px}
+  .tmcc-card-t{font-size:13px}
+  .tmcc-info{gap:7px 10px}
+  .tmcc-stat-k{font-size:10px}
+  .tmcc-stat-v{font-size:14px}
   .tmcc-soc{padding:6px 10px}
-  .tmcc-soc-top{margin-bottom:4px}
-  .tmcc-fld{gap:5px}
-  .tmcc-seg-b{padding:6px 4px}
+  .tmcc-soc-top{margin-bottom:3px}
+  .tmcc-fld{gap:4px}
+  .tmcc-seg-b{padding:7px 4px;font-size:12px}
   .tmcc-in{height:32px}
   .tmcc-preview{margin-top:2px}
   .tmcc-ft{padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -217,9 +225,9 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         </div>
         <div class="tmcc-ed-grp">基本</div>
         <div class="tmcc-ed-r">
-          <label>标题</label>
-          <input class="e-title" type="text" value="${esc(c.title || "登记充电费用")}">
-          <span class="hint">卡片或徽章上显示的文字</span>
+          <label>名称 / 标题</label>
+          <input class="e-title" type="text" value="${esc(c.title || c.name || "登记充电费用")}">
+          <span class="hint">同时写入 name：徽章编辑器会用它显示友好名称，避免在列表里只看到 custom:teslamate-charge-cost-card</span>
         </div>
         <div class="tmcc-ed-r">
           <label>最多条数</label>
@@ -255,7 +263,7 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     const entity = this.querySelector(".e-entity");
     const sub = this.querySelector(".e-sub");
     const cap = this.querySelector(".e-cap");
-    if (title) title.addEventListener("input", (e) => this._emit({ title: e.target.value }));
+    if (title) title.addEventListener("input", (e) => this._emit({ title: e.target.value, name: e.target.value }));
     if (limit) limit.addEventListener("change", (e) => this._emit({ limit: Number(e.target.value) || 20 }));
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
     if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
@@ -278,7 +286,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "登记充电费用", limit: 20, only_zero_cost: true };
+    return { title: "登记充电费用", name: "充电费用", limit: 20, only_zero_cost: true };
   }
 
   connectedCallback() {
@@ -329,7 +337,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
   render() {
     if (!this.isConnected) return;
     this._rendered = true;
-    const label = this._config.title || "登记充电费用";
+    const label = this._config.title || this._config.name || "登记充电费用";
     if (this._isBadge()) {
       this.innerHTML = `
         <div class="tmcc-badge" role="button" tabindex="0" title="${esc(label)}">
@@ -374,7 +382,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       el.textContent = st.state + unit;
     } else {
       // 徽章空间有限，显示简短标题；卡片显示引导文案
-      el.textContent = isBadge ? (this._config.title || "充电费用") : "点击登记充电费用";
+      el.textContent = isBadge ? (this._config.title || this._config.name || "充电费用") : "点击登记充电费用";
     }
   }
 
@@ -453,7 +461,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <div class="tmcc-card">
             <div class="tmcc-fld">
               <label>计价方式</label>
-              <div class="tmcc-seg">
+              <div class="tmcc-seg" data-mode="total">
+                <div class="tmcc-seg-ind"></div>
                 <button class="tmcc-seg-b" data-mode="total" data-active="1">总共</button>
                 <button class="tmcc-seg-b" data-mode="per_kwh">每度电</button>
                 <button class="tmcc-seg-b" data-mode="per_minute">每分钟</button>
@@ -684,6 +693,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         const current = currentCharge();
         const amt = Number(current && current.cost) || 0;
         mode = btn.dataset.mode;
+        overlay.querySelector(".tmcc-seg").dataset.mode = mode;
         overlay.querySelectorAll(".tmcc-seg-b").forEach((b) => b.removeAttribute("data-active"));
         btn.setAttribute("data-active", "1");
         applyAmount(amt, mode);
