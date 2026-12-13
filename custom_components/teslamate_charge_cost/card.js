@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.4";
+const CARD_JS_VERSION = "2.0.5";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -239,15 +239,15 @@ function ensureStyle() {
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
-/* 底图即模块边界：与其他模块等宽（保留 1px 透明边框占位），底图铺满、自身圆角裁切 */
-.tmcc-map-card{padding:0;border:1px solid transparent;box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
+/* 与其他模块完全等宽、同边框；底图铺满卡片内部不留间隙 */
+.tmcc-map-card{padding:0;border:1px solid var(--divider-color);box-shadow:none;background:var(--card-background-color,#fff);overflow:hidden;cursor:pointer;border-radius:14px}
 .tmcc-map-card:hover{filter:brightness(.97)}
-.tmcc-map-thumb{position:relative;height:202px;width:calc(100% + 2px);margin:-1px;background:transparent;overflow:hidden;border-radius:14px}
+.tmcc-map-thumb{position:relative;height:200px;width:100%;background:transparent;overflow:hidden;border-radius:13px}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到圆角 */
-.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px;overflow:hidden}
+.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:13px;overflow:hidden}
 @media (max-width:600px){
   .tmcc-map-card{border-radius:12px}
-  .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
+  .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:11px}
 }
 /* 高德夜间兜底：滤镜直接作用在我自己的地图容器元素上（不用猜高德内部类名），100% 生效。
    车标 marker 用反向滤镜还原，保证图标仍是蓝色。 */
@@ -1157,8 +1157,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const cartoKey = this._config.carto_key || "";
     // 高德：用 features 隐藏 POI/建筑/文字标注（信息最少），不设自定义 mapStyle 以免与 features 冲突。
     // 夜间完全靠 CSS 滤镜兜底变暗（不依赖高德夜间样式授权）。
-    // 用高德官方极简样式 whitesmoke：POI/标注天然最少。夜间靠容器滤镜，不用夜间样式（避免授权/冲突问题）。
+    // 用高德官方极简样式 whitesmoke：底图更干净。夜间靠容器滤镜（不依赖高德夜间样式授权）。
     const amapStyle = () => "amap://styles/whitesmoke";
+    // 高德 2.0 的 features 只能用 setFeatures() 方法设置（构造参数 features: 会被忽略）。
+    // 只显示区域面+道路，隐藏 POI 兴趣点和建筑物标注 —— 这是"信息太多"的真正解法。
+    const applyAmapFeatures = (map) => {
+      if (!map || typeof map.setFeatures !== "function") return;
+      try { map.setFeatures(["bg", "road"]); } catch (e) { /* ignore */ }
+    };
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
     // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
@@ -1219,6 +1225,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
             mapStyle: amapStyle(dark),
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
+          applyAmapFeatures(thumbMap);
+          if (thumbMap.on) thumbMap.on("complete", () => applyAmapFeatures(thumbMap));
           // 夜间兜底：给容器加滤镜 class（高德 mapStyle 因 Key 授权差异可能不生效）
           if (dark) mapThumb.classList.add("tmcc-amap-night"); else mapThumb.classList.remove("tmcc-amap-night");
           new window.AMap.Marker({
@@ -1292,6 +1300,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
             center: [coord[1], coord[0]], zoom: 16,
             mapStyle: amapStyle(dark),
           });
+          applyAmapFeatures(dlg._map);
+          if (dlg._map.on) dlg._map.on("complete", () => applyAmapFeatures(dlg._map));
           if (dark) body.classList.add("tmcc-amap-night"); else body.classList.remove("tmcc-amap-night");
           new window.AMap.Marker({
             position: [coord[1], coord[0]], map: dlg._map,
