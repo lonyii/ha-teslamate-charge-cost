@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.54";
+const CARD_JS_VERSION = "1.2.55";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -153,7 +153,7 @@ function tmccThemeIcon(dark) {
 function tmccCarMarkerHtml(label) {
   const car = '<svg viewBox="0 0 24 24"><path d="M5 11l1.4-4.2A2 2 0 0 1 8.3 5.5h7.4a2 2 0 0 1 1.9 1.3L19 11h.5a1.5 1.5 0 0 1 1.5 1.5V17a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11H5zm1.7-.5h10.6l-1.1-3.2a.7.7 0 0 0-.7-.5H8.5a.7.7 0 0 0-.7.5L6.7 10.5zM7 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>';
   const text = label ? `<div class="tmcc-car-label">${esc(label)}</div>` : "";
-  return `<div class="tmcc-car-marker"><div class="tmcc-car-dot">${car}</div>${text}</div>`;
+  return `<div class="tmcc-car-marker"><div class="tmcc-car-dot">${car}</div><div class="tmcc-car-stem"></div><div class="tmcc-car-pin"></div>${text}</div>`;
 }
 
 function loadLeaflet() {
@@ -256,16 +256,24 @@ function ensureStyle() {
   .tmcc-map-card{border-radius:12px}
   .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:11px}
 }
-/* 车辆定位标记：蓝色圆形车图标 + 下方地点小字（参照 TeslaMate app） */
-.tmcc-car-marker{position:relative;width:0;height:0}
-.tmcc-car-dot{position:absolute;left:50%;top:0;transform:translate(-50%,-100%);width:32px;height:32px;border-radius:50%;background:#1e88e5;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+/* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
+   容器宽高=图标尺寸(32)，锚点设在细线末端的小圆点处（距容器顶 48px） */
+.tmcc-car-marker{position:relative;width:32px;height:32px;overflow:visible}
+.tmcc-car-dot{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:#1e88e5;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .tmcc-car-dot svg{width:19px;height:19px;fill:#fff}
-.tmcc-car-label{position:absolute;left:50%;top:4px;transform:translateX(-50%);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.3;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);text-align:center}
+/* 定位点下方的细指示线（从图标底部延伸到定位点，共 16px） */
+.tmcc-car-stem{position:absolute;left:50%;top:32px;transform:translateX(-50%);width:2px;height:16px;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.7);border-radius:1px}
+/* 定位点小圆点：位于容器顶往下 48px，即 marker 锚点 */
+.tmcc-car-pin{position:absolute;left:50%;top:48px;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(30,136,229,.95),0 0 6px rgba(0,0,0,.8)}
+/* 地点文字：更小字号 + 四周黑色扩散阴影 */
+.tmcc-car-label{position:absolute;left:50%;top:56px;transform:translateX(-50%);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.3;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000,1px 1px 3px #000,-1px -1px 3px #000,1px -1px 3px #000,-1px 1px 3px #000;text-align:center;font-weight:500}
 /* 地图开启时：地图 → 费用设置 → 充电信息 → 其余 */
 .tmcc-bd.map-on > *{order:3}
 .tmcc-bd.map-on #tmcc-map-card{order:0}
 .tmcc-bd.map-on #tmcc-fee-card{order:1}
 .tmcc-bd.map-on #tmcc-info-card{order:2}
+/* 缩略图里隐藏底图的矩形版权块与 logo，让底图铺满模块不露方块 */
+.tmcc-map-thumb .leaflet-control-attribution,.tmcc-map-thumb .amap-logo,.tmcc-map-thumb .amap-copyright{display:none !important}
 .tmcc-map-msg{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;font-size:12px;color:var(--secondary-text-color);text-align:center;padding:12px}
 .tmcc-mapdlg{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color);animation:tmccFade .18s ease-out}
 .tmcc-mapdlg-hd{flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
@@ -589,6 +597,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    // HA 主题切换时同步全屏地图昼夜（hass.themes.darkMode 是权威来源）
+    if (hass && hass.themes && typeof hass.themes.darkMode === "boolean") {
+      if (this._lastDarkMode !== undefined && this._lastDarkMode !== hass.themes.darkMode) {
+        if (this._mapThemeSync) { try { this._mapThemeSync(hass.themes.darkMode); } catch (e) { /* ignore */ } }
+      }
+      this._lastDarkMode = hass.themes.darkMode;
+    }
     if (!this._rendered) {
       this.render();
     } else {
@@ -1136,6 +1151,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapKey = this._config.amap_key || "";
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
+    // 高德只显示必要的地图要素，隐藏 POI/标注/建筑物等杂乱信息
+    const AMAP_FEATURES = ["bg", "road", "water", "boundary"];
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
     // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
@@ -1194,12 +1211,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
           thumbMap = new window.AMap.Map(mapThumb, {
             center: [coord[1], coord[0]], zoom: 15,
             mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            features: AMAP_FEATURES,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
           new window.AMap.Marker({
             position: [coord[1], coord[0]], map: thumbMap,
             content: tmccCarMarkerHtml(addressOf(c)),
-            offset: new window.AMap.Pixel(0, 0),
+            offset: new window.AMap.Pixel(-16, -48),
           });
         } else {
           await loadLeaflet();
@@ -1215,7 +1233,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           window.L.marker(coord, {
             icon: window.L.divIcon({
               className: "", html: tmccCarMarkerHtml(addressOf(c)),
-              iconSize: [0, 0], iconAnchor: [0, 0],
+              iconSize: [32, 64], iconAnchor: [16, 48],
             }),
           }).addTo(thumbMap);
         }
@@ -1242,8 +1260,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
         <div class="tmcc-mapdlg-body" id="${bodyId}"></div>`;
       document.body.appendChild(dlg);
       let themeObserver = null;
+      const self = this;
       const close = () => {
         if (themeObserver) { try { themeObserver.disconnect(); } catch (e) {} themeObserver = null; }
+        if (self._mapThemeSync) self._mapThemeSync = null;
         try { if (dlg._map) { if (dlg._map.destroy) dlg._map.destroy(); else if (window.L && dlg._map.remove) dlg._map.remove(); } } catch (e) {}
         if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
       };
@@ -1262,6 +1282,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
         }
       };
       themeBtn.addEventListener("click", () => { dark = !dark; userOverride = true; applyTheme(); });
+      // 由 hass.themes.darkMode 驱动的主题同步（HA 切换主题时 set hass 会触发）
+      self._mapThemeSync = (isDark) => {
+        if (userOverride || !dlg.isConnected) return;
+        dark = !!isDark;
+        applyTheme();
+      };
       // 跟随 HA 主题变化（未手动覆盖时）
       try {
         let last = dark;
@@ -1281,11 +1307,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
             dlg._map = new window.AMap.Map(body, {
               center: [coord[1], coord[0]], zoom: 16,
               mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+              features: AMAP_FEATURES,
             });
             new window.AMap.Marker({
               position: [coord[1], coord[0]], map: dlg._map,
               content: tmccCarMarkerHtml(addressOf(c)),
-              offset: new window.AMap.Pixel(0, 0),
+              offset: new window.AMap.Pixel(-16, -48),
             });
           } else {
             await loadLeaflet();
@@ -1297,7 +1324,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
             window.L.marker(coord, {
               icon: window.L.divIcon({
                 className: "", html: tmccCarMarkerHtml(addressOf(c)),
-                iconSize: [0, 0], iconAnchor: [0, 0],
+                iconSize: [32, 64], iconAnchor: [16, 48],
               }),
             }).addTo(dlg._map);
           }
