@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.25";
+const CARD_JS_VERSION = "1.2.26";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -85,9 +85,6 @@ function ensureStyle() {
 .tmcc-rec{position:relative;background:var(--card-background-color,#fff);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
 .tmcc-rec-hd{cursor:pointer}
 .tmcc-rec-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--secondary-text-color)}
-.tmcc-rec-close{display:none;margin-left:8px;padding:2px 7px;border-radius:6px;background:rgba(128,128,128,.18);color:var(--secondary-text-color);font-size:11px;line-height:1.4;cursor:pointer}
-.tmcc-rec.open .tmcc-rec-close{display:inline-block}
-.tmcc-rec-close:hover,.tmcc-rec-close:focus{color:var(--primary-text-color);background:rgba(128,128,128,.28);outline:none}
 .tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
 .tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
 .tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
@@ -129,17 +126,28 @@ function ensureStyle() {
 .tmcc-act-primary{background:var(--primary-color);color:#fff}
 .tmcc-act:disabled{opacity:.5;cursor:default}
 
-.tmcc-ed{padding:2px 0;display:flex;flex-direction:column;gap:14px}
-.tmcc-ed-r{display:flex;align-items:center;gap:12px}
-.tmcc-ed-r>label{width:112px;flex:none;font-size:13px;color:var(--secondary-text-color)}
-.tmcc-ed-r input[type=text],.tmcc-ed-r input[type=number]{flex:1;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;box-sizing:border-box;min-width:0}
+.tmcc-ed{padding:2px 0;display:flex;flex-direction:column;gap:4px}
+.tmcc-ed-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:10px;border-radius:12px;background:rgba(var(--primary-color-rgb,3,169,244),.10)}
+.tmcc-ed-hd-ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--primary-color,#03a9f4);color:#fff}
+.tmcc-ed-hd-ic svg{width:18px;height:18px}
+.tmcc-ed-hd-t{display:flex;flex-direction:column;gap:2px}
+.tmcc-ed-hd-t b{font-size:14px;font-weight:600;color:var(--primary-text-color)}
+.tmcc-ed-hd-t span{font-size:11px;color:var(--secondary-text-color)}
+.tmcc-ed-grp{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--secondary-text-color);padding:12px 2px 4px;text-transform:uppercase}
+.tmcc-ed-r{display:flex;flex-direction:column;gap:5px;padding:8px 2px}
+.tmcc-ed-r>label{font-size:12px;font-weight:500;color:var(--primary-text-color)}
+.tmcc-ed-r .hint{font-size:11px;color:var(--secondary-text-color);line-height:1.4}
+.tmcc-ed-r input[type=text],.tmcc-ed-r input[type=number]{width:100%;height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;box-sizing:border-box;min-width:0;transition:border-color .15s}
+.tmcc-ed-r input[type=text]:focus,.tmcc-ed-r input[type=number]:focus{outline:none;border-color:var(--primary-color,#03a9f4)}
 .tmcc-ed-r input[type=checkbox]{width:18px;height:18px;accent-color:var(--primary-color);cursor:pointer}
+.tmcc-ed-check{display:flex;align-items:center;gap:9px;cursor:pointer}
+.tmcc-ed-check label{font-size:13px;color:var(--primary-text-color);cursor:pointer}
 @media (max-width:600px){
   .tmcc-overlay{align-items:flex-end;padding:0}
   .tmcc-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
   /* 手机端弹窗固定全屏高度；中间内容区超出时自行滚动，底栏始终固定可见 */
   .tmcc-hd{padding:8px 14px}
-  .tmcc-bd{gap:8px;padding:3px 12px 8px}
+  .tmcc-bd{gap:8px;padding:3px 12px 8px;justify-content:space-between}
   .tmcc-card{padding:10px 12px;gap:8px}
   .tmcc-info{gap:8px 12px}
   .tmcc-soc{padding:6px 10px}
@@ -153,10 +161,33 @@ function ensureStyle() {
   document.head.appendChild(style);
 }
 
+// HA 把自定义卡片/编辑器渲染在 shadow DOM 中，挂在 document.head 的样式无法穿透。
+// 把同一份样式就近复制进元素所在的 shadowRoot，徽章/磁贴/编辑器才能拿到正确样式。
+function ensureStyleIn(el) {
+  ensureStyle();
+  if (!el || typeof el.getRootNode !== "function") return;
+  let root;
+  try { root = el.getRootNode(); } catch (e) { return; }
+  if (!root || root === document || typeof root.getElementById !== "function") return;
+  if (root.getElementById(STYLE_ID)) return;
+  try {
+    const src = document.getElementById(STYLE_ID);
+    const s = document.createElement("style");
+    s.id = STYLE_ID;
+    s.textContent = src ? src.textContent : "";
+    root.appendChild(s);
+  } catch (e) { /* root 不可写时忽略 */ }
+}
+
 class TeslaMateChargeCostCardEditor extends HTMLElement {
+  connectedCallback() {
+    ensureStyleIn(this);
+    if (this._config) this._render();
+  }
+
   setConfig(config) {
     this._config = { ...(config || {}) };
-    ensureStyle();
+    ensureStyleIn(this);
     this._render();
   }
 
@@ -180,29 +211,42 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     const c = this._config || {};
     this.innerHTML = `
       <div class="tmcc-ed">
+        <div class="tmcc-ed-hd">
+          <span class="tmcc-ed-hd-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+          <span class="tmcc-ed-hd-t"><b>充电费用登记</b><span>点击卡片弹出登记窗口，写入 TeslaMate</span></span>
+        </div>
+        <div class="tmcc-ed-grp">基本</div>
         <div class="tmcc-ed-r">
           <label>标题</label>
           <input class="e-title" type="text" value="${esc(c.title || "登记充电费用")}">
+          <span class="hint">卡片或徽章上显示的文字</span>
         </div>
         <div class="tmcc-ed-r">
           <label>最多条数</label>
           <input class="e-limit" type="number" min="1" max="100" value="${Number(c.limit) || 20}">
+          <span class="hint">弹窗里列出最近多少条充电记录</span>
         </div>
         <div class="tmcc-ed-r">
-          <label>仅零费用</label>
-          <input class="e-zero" type="checkbox" ${c.only_zero_cost !== false ? "checked" : ""}>
+          <div class="tmcc-ed-check">
+            <input id="tmcc-ed-zero" class="e-zero" type="checkbox" ${c.only_zero_cost !== false ? "checked" : ""}>
+            <label for="tmcc-ed-zero">仅显示零费用记录</label>
+          </div>
+          <span class="hint">只列出还没登记费用的充电</span>
         </div>
+        <div class="tmcc-ed-grp">可选</div>
         <div class="tmcc-ed-r">
           <label>状态实体</label>
           <input class="e-entity" type="text" value="${esc(c.entity || "")}" placeholder="可选，如 sensor.xxx">
+          <span class="hint">磁贴模式下从实体读取状态文字</span>
         </div>
         <div class="tmcc-ed-r">
           <label>副标题</label>
-          <input class="e-sub" type="text" value="${esc(c.subtitle || "")}" placeholder="可选，默认显示状态实体值">
+          <input class="e-sub" type="text" value="${esc(c.subtitle || "")}" placeholder="留空则显示状态实体值">
         </div>
         <div class="tmcc-ed-r">
           <label>电池容量</label>
-          <input class="e-cap" type="number" min="1" step="1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh，用于无 SOC 时估算进度">
+          <input class="e-cap" type="number" min="1" step="1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh">
+          <span class="hint">无 SOC 数据时按此容量估算电量进度</span>
         </div>
       </div>`;
     const title = this.querySelector(".e-title");
@@ -238,8 +282,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   connectedCallback() {
-    ensureStyle();
+    ensureStyleIn(this);
     this.render();
+    // 首次 connectedCallback 时样式刚注入 shadowRoot，重渲染一次确保徽章/磁贴拿到样式
+    requestAnimationFrame(() => { if (this.isConnected) this.render(); });
   }
 
   setConfig(config) {
@@ -374,7 +420,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
               <span>充电记录</span>
               <span class="tmcc-rec-count"></span>
-              <span class="tmcc-rec-close" role="button" tabindex="0" title="收起记录列表">收起</span>
             </div>
             <div class="tmcc-rec-cur" role="button" tabindex="0">
               <span class="tmcc-rec-id"></span>
@@ -510,17 +555,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     bindToggle(recCur);
     bindToggle(overlay.querySelector(".tmcc-rec-hd"));
-    // 明确的「收起」按钮：不依赖 click 冒泡，任何情况下都能关掉列表
-    const recClose = overlay.querySelector(".tmcc-rec-close");
-    const closeFromButton = (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      closeRec();
-    };
-    recClose.addEventListener("click", closeFromButton);
-    recClose.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); closeRec(); }
-    });
 
     // 点击/触摸选择器以外区域立即折叠（移动端 click 可能被手势吞掉，故同时监听按下事件）
     const collapseOnOutside = (e) => {
