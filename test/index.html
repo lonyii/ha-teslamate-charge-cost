@@ -29,32 +29,24 @@ title: 登记充电费用</code></pre>
   <script src="mock-detail.js"></script>
   <script src="../www/teslamate-charge-cost-card.js"></script>
   <script>
-    const mockCharges = [
-      {
-        charge_id: 103,
-        start_date: "2026-12-12T12:21:02+08:00",
-        end_date: "2026-12-12T13:12:30+08:00",
-        address: "白马大道 5号 金溪县青少年宫 , 抚州市",
+    // 生成 60 条零费用记录，用于验证下拉列表滚动触底分批加载
+    const mockCharges = Array.from({ length: 60 }, (_, i) => {
+      const day = 12 - Math.floor(i / 3);
+      const mon = day > 0 ? 12 : 11;
+      const d = day > 0 ? day : 30 + day;
+      return {
+        charge_id: 103 - i,
+        start_date: `2026-${String(mon).padStart(2, "0")}-${String(d).padStart(2, "0")}T12:21:02+08:00`,
+        end_date: `2026-${String(mon).padStart(2, "0")}-${String(d).padStart(2, "0")}T13:12:30+08:00`,
+        address: i % 2 ? "S46抚吉高速 临崇服务区 , 抚州市" : "白马大道 5号 金溪县青少年宫 , 抚州市",
         energy_added: 35.36,
         energy_used: 39.71,
         duration_min: 51,
         soc_start: 42,
         soc_end: 100,
-        cost: 47.65
-      },
-      {
-        charge_id: 91,
-        start_date: "2026-11-21T09:16:00+08:00",
-        end_date: "2026-11-21T09:18:00+08:00",
-        address: "S46抚吉高速 临崇服务区 , 抚州市",
-        energy_added: null,
-        energy_used: 0,
-        duration_min: 2,
-        soc_start: null,
-        soc_end: null,
         cost: 0
-      }
-    ];
+      };
+    });
 
     const hass = {
       states: {
@@ -65,6 +57,11 @@ title: 登记充电费用</code></pre>
         console.log("callWS", msg);
         if (msg.type === "teslamate_charge_cost/detail") {
           return (window.MOCK_DETAIL || {});
+        }
+        if (msg.type === "teslamate_charge_cost/charges") {
+          const offset = Number(msg.offset) || 0;
+          const limit = Number(msg.limit) || 20;
+          return { charges: mockCharges.slice(offset, offset + limit), total: mockCharges.length };
         }
         return { charges: mockCharges };
       },

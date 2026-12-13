@@ -26,7 +26,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "1.2.38"
+CARD_VERSION = "1.2.39"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -106,7 +106,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_LIST_CHARGES,
-            vol.Optional("limit", default=20): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+            vol.Optional("limit", default=20): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
             vol.Optional("only_zero_cost", default=True): cv.boolean,
             vol.Optional("config_entry_id"): str,
         }
@@ -142,11 +143,12 @@ async def _handle_charge_detail(hass, connection, msg):
 async def _handle_list_charges(hass, connection, msg):
     client = _get_client(hass, msg.get("config_entry_id"))
     try:
-        charges = await client.async_list_charges(
+        result = await client.async_list_charges(
             limit=msg.get("limit", 20),
             only_zero_cost=msg.get("only_zero_cost", True),
+            offset=msg.get("offset", 0),
         )
-        connection.send_result(msg["id"], {"charges": charges})
+        connection.send_result(msg["id"], result)
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("Failed to list TeslaMate charges")
         connection.send_error(msg["id"], "list_failed", str(err))

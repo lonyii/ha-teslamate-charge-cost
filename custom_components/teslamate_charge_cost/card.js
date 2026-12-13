@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.38";
+const CARD_JS_VERSION = "1.2.39";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -150,6 +150,7 @@ function ensureStyle() {
 .tmcc-rec-item:hover,.tmcc-rec-item:active{background:rgba(128,128,128,.14)}
 .tmcc-rec-item[data-active="1"]{background:rgba(74,163,224,.14)}
 .tmcc-rec-item .tmcc-rec-id{min-width:42px}
+.tmcc-rec-more{flex:none;text-align:center;font-size:11px;line-height:1.4;color:var(--secondary-text-color);padding:8px 4px 3px;user-select:none}
 .tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
 .tmcc-rec-item[data-active="1"] .tmcc-rec-check{opacity:1}
 .tmcc-soc{padding:8px 11px;border-radius:11px;background:var(--secondary-background-color)}
@@ -290,11 +291,6 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
           <span class="hint">HA 图标名，如 mdi:flash、mdi:ev-station、mdi:battery-charging；留空默认闪电</span>
         </div>
         <div class="tmcc-ed-r">
-          <label>最多条数</label>
-          <input class="e-limit" type="number" min="1" max="100" value="${Number(c.limit) || 20}">
-          <span class="hint">弹窗里列出最近多少条充电记录</span>
-        </div>
-        <div class="tmcc-ed-r">
           <div class="tmcc-ed-check">
             <input id="tmcc-ed-zero" class="e-zero" type="checkbox" ${c.only_zero_cost !== false ? "checked" : ""}>
             <label for="tmcc-ed-zero">仅显示零费用记录</label>
@@ -318,7 +314,6 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         </div>
       </div>`;
     const title = this.querySelector(".e-title");
-    const limit = this.querySelector(".e-limit");
     const zero = this.querySelector(".e-zero");
     const entity = this.querySelector(".e-entity");
     const sub = this.querySelector(".e-sub");
@@ -333,7 +328,6 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     } else if (iconEl) {
       iconEl.addEventListener("input", (e) => this._emit({ icon: e.target.value.trim() || DEFAULT_ICON }));
     }
-    if (limit) limit.addEventListener("change", (e) => this._emit({ limit: Number(e.target.value) || 20 }));
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
     if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
     if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
@@ -353,7 +347,6 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     };
     setVal(".e-title", c.title !== undefined ? c.title : (c.name !== undefined ? c.name : "登记充电费用"));
     setVal(".e-icon", c.icon !== undefined ? c.icon : DEFAULT_ICON);
-    setVal(".e-limit", String(Number(c.limit) || 20));
     setVal(".e-entity", c.entity !== undefined ? c.entity : "");
     setVal(".e-sub", c.subtitle !== undefined ? c.subtitle : "");
     setVal(".e-cap", String(Number(c.battery_capacity) || 60));
@@ -376,7 +369,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "登记充电费用", name: "充电费用", icon: DEFAULT_ICON, limit: 20, only_zero_cost: true };
+    return { title: "登记充电费用", name: "充电费用", icon: DEFAULT_ICON, only_zero_cost: true };
   }
 
   connectedCallback() {
@@ -489,14 +482,18 @@ class TeslaMateChargeCostCard extends HTMLElement {
       alert("Home Assistant 尚未就绪");
       return;
     }
+    const pageSize = 20;
     let charges = [];
+    let total = 0;
     try {
       const resp = await this._hass.callWS({
         type: "teslamate_charge_cost/charges",
-        limit: Number(this._config.limit) || 20,
+        limit: pageSize,
+        offset: 0,
         only_zero_cost: this._config.only_zero_cost !== false,
       });
       charges = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
+      total = (resp && resp.total) || (resp && resp.result && resp.result.total) || charges.length;
     } catch (err) {
       alert("读取充电记录失败：" + (err && err.message ? err.message : err));
       return;
@@ -505,12 +502,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
       alert("没有符合条件的充电记录");
       return;
     }
-    this.showDialog(charges);
+    this.showDialog(charges, { pageSize, total, onlyZeroCost: this._config.only_zero_cost !== false });
   }
 
-  showDialog(charges) {
+  showDialog(charges, paging) {
     this.closeDialog();
     ensureStyle();
+    const pageSize = (paging && paging.pageSize) || 20;
+    let totalCount = (paging && paging.total) || charges.length;
+    const onlyZeroCost = !paging || paging.onlyZeroCost !== false;
     const overlay = document.createElement("div");
     overlay.className = "tmcc-overlay";
     overlay.dataset.version = CARD_JS_VERSION;
@@ -600,9 +600,9 @@ class TeslaMateChargeCostCard extends HTMLElement {
     this._prevBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    // 遮罩层拦截滚轮/触摸滚动，但允许弹窗内容区(.tmcc-bd)自身滚动
+    // 遮罩层拦截滚轮/触摸滚动，但允许弹窗内容区(.tmcc-bd)和充电记录下拉列表自身滚动
     const blockScroll = (e) => {
-      if (e.target.closest && e.target.closest(".tmcc-bd")) return;
+      if (e.target.closest && (e.target.closest(".tmcc-bd") || e.target.closest(".tmcc-rec-list"))) return;
       if (e.cancelable) e.preventDefault();
     };
     overlay._blockScroll = blockScroll;
@@ -629,35 +629,83 @@ class TeslaMateChargeCostCard extends HTMLElement {
       recList.hidden = true;
       rec.classList.remove("open");
     };
+    // 单条记录 DOM（全量渲染与触底追加共用）
+    const createRecItem = (c, index) => {
+      const item = document.createElement("div");
+      item.className = "tmcc-rec-item";
+      item.dataset.index = String(index);
+      item.innerHTML = `
+        <span class="tmcc-rec-id">#${esc(c.charge_id)}</span>
+        <div class="tmcc-rec-txt">
+          <div class="tmcc-rec-t">${esc(recText(c))}</div>
+          <div class="tmcc-rec-s">${esc(recAddr(c))}</div>
+        </div>
+        <svg class="tmcc-rec-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+      if (index === currentIndex) item.setAttribute("data-active", "1");
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        currentIndex = index;
+        recList.querySelectorAll(".tmcc-rec-item").forEach((el) => el.removeAttribute("data-active"));
+        item.setAttribute("data-active", "1");
+        renderCurrent();
+        closeRec();
+        const cc = currentCharge();
+        applyAmount(Number(cc && cc.cost) || 0, mode);
+        update();
+        loadTech();
+      });
+      return item;
+    };
+    const appendItems = (from) => {
+      for (let i = from; i < charges.length; i++) recList.appendChild(createRecItem(charges[i], i));
+    };
+    // 底部加载提示行（不参与记录点击）
+    const loadHint = document.createElement("div");
+    loadHint.className = "tmcc-rec-more";
+    const renderLoadMore = () => {
+      if (charges.length >= totalCount) {
+        loadHint.textContent = `已全部载入（共 ${totalCount} 条）`;
+        loadHint.dataset.done = "1";
+      } else {
+        loadHint.textContent = "下拉加载更多…";
+        loadHint.dataset.done = "0";
+      }
+      recList.appendChild(loadHint); // 始终置于末尾
+    };
     const reRenderList = () => {
       recList.innerHTML = "";
-      charges.forEach((c, index) => {
-        const item = document.createElement("div");
-        item.className = "tmcc-rec-item";
-        item.dataset.index = String(index);
-        item.innerHTML = `
-          <span class="tmcc-rec-id">#${esc(c.charge_id)}</span>
-          <div class="tmcc-rec-txt">
-            <div class="tmcc-rec-t">${esc(recText(c))}</div>
-            <div class="tmcc-rec-s">${esc(recAddr(c))}</div>
-          </div>
-          <svg class="tmcc-rec-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-        if (index === currentIndex) item.setAttribute("data-active", "1");
-        item.addEventListener("click", (e) => {
-          e.stopPropagation();
-          currentIndex = index;
-          recList.querySelectorAll(".tmcc-rec-item").forEach((el) => el.removeAttribute("data-active"));
-          item.setAttribute("data-active", "1");
-          renderCurrent();
-          closeRec();
-          const cc = currentCharge();
-          applyAmount(Number(cc && cc.cost) || 0, mode);
-          update();
-          loadTech();
-        });
-        recList.appendChild(item);
-      });
+      appendItems(0);
+      renderLoadMore();
     };
+    // 触底加载下一批
+    let loadingMore = false;
+    const loadMore = async () => {
+      if (loadingMore || charges.length >= totalCount) return;
+      loadingMore = true;
+      loadHint.textContent = "加载中…";
+      try {
+        const resp = await this._hass.callWS({
+          type: "teslamate_charge_cost/charges",
+          limit: pageSize,
+          offset: charges.length,
+          only_zero_cost: onlyZeroCost,
+        });
+        const more = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
+        totalCount = (resp && resp.total) || (resp && resp.result && resp.result.total) || totalCount;
+        const before = charges.length;
+        if (Array.isArray(more)) more.forEach((x) => charges.push(x));
+        appendItems(before);
+        renderLoadMore();
+      } catch (e) {
+        renderLoadMore();
+      } finally {
+        loadingMore = false;
+      }
+    };
+    recList.addEventListener("scroll", () => {
+      if (loadingMore || charges.length >= totalCount) return;
+      if (recList.scrollTop + recList.clientHeight >= recList.scrollHeight - 30) loadMore();
+    }, { passive: true });
     reRenderList();
     const toggleRec = () => {
       if (!recList.hidden) { closeRec(); return; }
@@ -986,10 +1034,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
       try {
         const resp = await this._hass.callWS({
           type: "teslamate_charge_cost/charges",
-          limit: Number(this._config.limit) || 20,
-          only_zero_cost: this._config.only_zero_cost !== false,
+          limit: Math.max(pageSize, charges.length),
+          offset: 0,
+          only_zero_cost: onlyZeroCost,
         });
         const fresh = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
+        totalCount = (resp && resp.total) || (resp && resp.result && resp.result.total) || fresh.length;
         if (Array.isArray(fresh) && fresh.length) {
           const idx = fresh.findIndex((x) => String(x.charge_id) === String(savedId));
           charges.length = 0;

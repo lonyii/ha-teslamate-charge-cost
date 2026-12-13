@@ -312,7 +312,15 @@ class TeslaMateClient:
         self._web_cache = {"ts": now, "charges": charges}
         return list(charges)
 
-    async def async_list_charges(self, limit: int = 20, only_zero_cost: bool = True) -> list:
+    async def async_list_charges(
+        self, limit: int = 20, only_zero_cost: bool = True, offset: int = 0
+    ) -> dict:
+        """Return a page of charges plus the total count for infinite scrolling.
+
+        ``limit`` is the page size (default 20); ``offset`` is how many records
+        to skip. The full filtered/sorted list comes from the in-memory cache,
+        so paging through it is cheap. Returns ``{"charges": [...], "total": n}``.
+        """
         charges = await self._async_api_charges() if self.api_url else await self._async_web_charges()
 
         if self.car_name:
@@ -320,7 +328,10 @@ class TeslaMateClient:
         if only_zero_cost:
             charges = [c for c in charges if float(c.get("cost") or 0) == 0]
         charges.sort(key=lambda c: c.get("start_date") or "", reverse=True)
-        return charges[:limit]
+        total = len(charges)
+        start = max(0, int(offset or 0))
+        end = start + max(0, int(limit or 0)) if limit else total
+        return {"charges": charges[start:end], "total": total}
 
     async def async_set_cost(self, charge_id: int, mode: str, value: float) -> dict:
         """Write a charge cost through the official TeslaMate Web UI LiveView form."""

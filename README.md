@@ -66,13 +66,14 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.38`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.39`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
 卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
 
 - **标题**：磁贴显示的名称
-- **最多显示条数**：弹窗记录列表上限（默认 20）
 - **仅零费用**：只列出费用为 0 的记录（默认开）
+
+弹窗内的充电记录列表**无条数上限**：首次加载最近 20 条，下拉到列表底部会自动加载下一批 20 条，直到全部载入（底部显示「已全部载入（共 N 条）」）。
 - **状态实体**（选填）：如 `sensor.xxx`，磁贴副标题显示该实体的状态与单位
 - **副标题**（选填）：自定义副标题文字，优先于状态实体
 - **电池容量**（选填，默认 60 kWh）：Web UI-only 模式读不到 SOC，弹窗里用「本次充电量 ÷ 电池容量」估算显示进度条，填你的车型实际容量可让估算更准；填了 TeslaMateApi 时会显示真实 SOC 变化，此值不影响。
@@ -91,7 +92,6 @@ type: custom:teslamate-charge-cost-card
 title: 登记充电费用
 name: 充电费用                  # 徽章编辑器里显示的名称
 icon: mdi:flash                 # 可选，任意 HA 图标名，默认 mdi:flash
-limit: 20
 only_zero_cost: true
 entity: sensor.teslamate_cost   # 可选，磁贴副标题显示该实体状态
 subtitle: ""                    # 可选，自定义副标题（优先于 entity）
@@ -147,7 +147,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.38 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.38`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.39 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.39`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ## 说明
 
