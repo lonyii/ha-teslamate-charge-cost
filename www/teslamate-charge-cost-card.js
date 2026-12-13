@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.2";
+const CARD_JS_VERSION = "2.1.3";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -244,8 +244,8 @@ function ensureStyle() {
 /* 与其他模块完全等宽、同边框；地图铺满到边框内侧，零间隙（由卡片统一裁切圆角） */
 .tmcc-map-card{padding:0;border:1px solid var(--divider-color);box-shadow:none;background:transparent;overflow:hidden;cursor:pointer;border-radius:14px}
 .tmcc-map-card:hover{filter:brightness(.97)}
-/* thumb 无圆角、无 margin，紧贴卡片内边缘；卡片的 overflow+圆角负责裁切 */
-.tmcc-map-thumb{position:relative;height:200px;width:100%;background:transparent;overflow:hidden;border-radius:0}
+/* thumb 向外扩 1px 覆盖卡片边框，地图铺满零缝隙；卡片的 overflow+圆角负责裁切 */
+.tmcc-map-thumb{position:relative;height:202px;width:calc(100% + 2px);margin:-1px;background:transparent;overflow:hidden;border-radius:0}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图；底图铺满到卡片边缘 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:0;overflow:hidden}
 @media (max-width:600px){
@@ -1157,18 +1157,9 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapKey = this._config.amap_key || "";
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
-    // 高德：用 features 隐藏 POI/建筑/文字标注（信息最少），不设自定义 mapStyle 以免与 features 冲突。
-    // 高德 2.0 显示控制（查官方文档确认）：
-    //   ① 文字标注（小区名/道路名/POI名）用构造参数 showLabel:false 关闭
-    //   ② 要素用 setFeatures 控制：保留 bg(区域面)+road(道路)+building(建筑)，隐藏 point(兴趣点)
-    //   ③ 不设 mapStyle —— mapStyle 与 setFeatures 会互相冲突导致要素设置失效（道路消失）
-    //   夜间用容器 CSS 滤镜兜底，不依赖高德夜间样式
-    const applyAmapFeatures = (map) => {
-      if (!map || typeof map.setFeatures !== "function") return;
-      const apply = () => { try { map.setFeatures(["bg", "road", "building"]); } catch (e) { /* ignore */ } };
-      apply();
-      if (map.on) map.on("complete", apply);
-    };
+    // 高德：只用 showLabel:false 关闭所有文字标注（小区名/POI名/道路名），
+    // 保留高德默认底图和全部要素（尤其道路），不调用 setFeatures —— 它在手机 WebView
+    // 上会连道路渲染层一起关掉，导致"没有道路"。夜间用容器 CSS 滤镜兜底。
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
     // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
@@ -1229,7 +1220,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
             showLabel: false,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
-          applyAmapFeatures(thumbMap);
           // 夜间兜底：给容器加滤镜 class（高德 mapStyle 因 Key 授权差异可能不生效）
           if (dark) mapThumb.classList.add("tmcc-amap-night"); else mapThumb.classList.remove("tmcc-amap-night");
           new window.AMap.Marker({
@@ -1303,7 +1293,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
             center: [coord[1], coord[0]], zoom: 16,
             showLabel: false,
           });
-          applyAmapFeatures(dlg._map);
           if (dark) body.classList.add("tmcc-amap-night"); else body.classList.remove("tmcc-amap-night");
           new window.AMap.Marker({
             position: [coord[1], coord[0]], map: dlg._map,
