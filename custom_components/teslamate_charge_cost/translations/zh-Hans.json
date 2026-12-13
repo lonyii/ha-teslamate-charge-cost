@@ -17,6 +17,7 @@
       }
     },
     "error": {
+      "invalid_url": "地址格式不正确，请填写完整 URL（含 http:// 或 https://）",
       "cannot_connect_api": "无法连接 TeslaMateApi，请检查地址和账号",
       "cannot_connect_web": "无法连接 TeslaMate Web UI，请检查地址和账号",
       "invalid_car": "车辆 ID 不存在或无法读取充电记录"

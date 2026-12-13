@@ -17,6 +17,7 @@
       }
     },
     "error": {
+      "invalid_url": "Invalid URL, include http:// or https://",
       "cannot_connect_api": "Cannot connect to TeslaMateApi",
       "cannot_connect_web": "Cannot connect to TeslaMate Web UI",
       "invalid_car": "Car not found or charges unreadable"
