@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.47";
+const CARD_JS_VERSION = "1.2.48";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -50,6 +50,15 @@ function fmtTime(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function fmtTimeSec(value) {
+  if (!value) return "-";
+  const m = String(value).match(/T(\d{2}):(\d{2}):(\d{2})/);
+  if (m) return `${m[1]}:${m[2]}:${m[3]}`;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return fmtTime(value);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
 }
 
 function fmtDayRange(start, end) {
@@ -126,7 +135,7 @@ function ensureStyle() {
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
 .tmcc-chart-info{display:flex;align-items:center;gap:10px;min-height:20px;margin:0 -15px;padding:2px 15px;border-radius:0;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
 .tmcc-chart-info.show{visibility:visible}
-.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:800;font-style:italic;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.3px}
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
@@ -996,7 +1005,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         const socTxt = p.soc != null ? `${Number(p.soc).toFixed(0)}%` : "—";
         const powTxt = p.power != null ? `${Number(p.power).toFixed(0)} kW` : "—";
         const heatTxt = p.heat === 1 ? "开" : "关";
-        chartInfoEl.innerHTML = `<span class="tmcc-chart-info-t">${esc(fmtTime(p.date))}</span>`
+        chartInfoEl.innerHTML = `<span class="tmcc-chart-info-t">${esc(fmtTimeSec(p.date))}</span>`
           + `<span class="tmcc-chart-info-i"><i style="background:#4a90d9"></i>${socTxt}</span>`
           + `<span class="tmcc-chart-info-i"><i style="background:#57c08a"></i>${powTxt}</span>`
           + `<span class="tmcc-chart-info-i"><i style="background:#e8913c"></i>${heatTxt}</span>`;
