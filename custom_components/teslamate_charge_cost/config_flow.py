@@ -21,9 +21,16 @@ from .const import (
 )
 
 
+def optional_url(value):
+    """Accept an empty string or a valid URL, without vol.Any (frontend-safe)."""
+    if value == "":
+        return value
+    return cv.url(value)
+
+
 DATA_SCHEMA = vol.Schema(
     {
-        vol.Optional(CONF_API_URL, default=""): vol.Any("", cv.url),
+        vol.Optional(CONF_API_URL, default=""): optional_url,
         vol.Optional(CONF_API_USERNAME, default=""): str,
         vol.Optional(CONF_API_PASSWORD, default=""): str,
         vol.Required(CONF_BASE_URL): cv.url,
@@ -63,6 +70,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
         return self.async_show_form(step_id="user", data_schema=DATA_SCHEMA, errors=errors)
 
+    @staticmethod
     @callback
     def async_get_options_flow(config_entry):
         return OptionsFlow(config_entry)
