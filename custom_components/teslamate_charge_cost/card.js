@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.5";
+const CARD_JS_VERSION = "2.0.6";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1120,7 +1120,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const r1 = Number(c.range_end);
       const hasRange = c.range_start !== null && c.range_start !== undefined && !Number.isNaN(r0) && !Number.isNaN(r1);
       if (hasRange) {
-        stats.push(stat("续航里程", ico.route, `${r1.toFixed(0)} km<span class="tmcc-range-sub">起 ${r0.toFixed(0)}</span>`));
+        stats.push(stat(`起始：${r0.toFixed(0)} km`, ico.route, `${r1.toFixed(0)} km`));
       }
       if (cost > 0 && hasRange && r1 > r0) {
         stats.push(stat("每公里成本", ico.route, `¥${(cost / (r1 - r0)).toFixed(2)}/km`));
