@@ -443,31 +443,33 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:${left}%;width:${width}%"></div></div>
           <div class="tmcc-soc-foot">${foot}</div>`;
       } else {
-        // 无 SOC 数据（Web UI-only 模式）时，用充电量占电池容量的比例估算进度条
+        // 无 SOC 数据（Web UI-only 模式）时，用充电量占电池容量的比例估算进度条，按百分比显示
         const used = Number(c.energy_used);
-        const added = Number(c.energy_added);
-        const kwh = !Number.isNaN(used) && used > 0 ? used : (!Number.isNaN(added) ? added : 0);
+        const kwh = !Number.isNaN(used) && used > 0 ? used : 0;
         const cap = Number(this._config.battery_capacity) || 60;
         if (kwh > 0) {
           const pct = Math.max(1, Math.min(100, (kwh / cap) * 100));
           socEl.innerHTML = `
-            <div class="tmcc-soc-top"><span>本次充电量（估算）</span><b>${kwh.toFixed(1)} kWh</b></div>
+            <div class="tmcc-soc-top"><span>电量进度（估算）</span><b>${pct.toFixed(0)}%</b></div>
             <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:0%;width:${pct}%"></div></div>
-            <div class="tmcc-soc-foot"><span>约占电池 ${pct.toFixed(0)}%</span><span>按 ${cap} kWh 估算</span></div>`;
+            <div class="tmcc-soc-foot"><span>${kwh.toFixed(1)} / ${cap} kWh</span><span>按电池容量估算</span></div>`;
         } else {
           socEl.innerHTML = "";
         }
       }
 
-      // 充电统计
-      const added = Number(c.energy_added);
-      const used = Number(c.energy_used);
+      // 充电统计（Web UI-only 模式无充入电量数据，null 不显示为 0）
+      const addedRaw = c.energy_added;
+      const usedRaw = c.energy_used;
+      const hasAdded = addedRaw !== null && addedRaw !== undefined;
+      const added = Number(addedRaw);
+      const used = Number(usedRaw);
       const stats = [];
-      if (!Number.isNaN(added)) stats.push(stat("充入电量", ico.bolt, `${added.toFixed(1)} kWh`));
-      if (!Number.isNaN(used)) stats.push(stat("消耗电量", ico.leaf, `${used.toFixed(1)} kWh`));
+      if (hasAdded && !Number.isNaN(added)) stats.push(stat("充入电量", ico.bolt, `${added.toFixed(1)} kWh`));
+      if (usedRaw !== null && usedRaw !== undefined && !Number.isNaN(used)) stats.push(stat("消耗电量", ico.leaf, `${used.toFixed(1)} kWh`));
       const curCost = Number(c.cost);
       stats.push(stat("费用", ico.coin, `¥${(!Number.isNaN(curCost) ? curCost : 0).toFixed(2)}`));
-      if (!Number.isNaN(added) && added > 0 && !Number.isNaN(used) && used > 0) {
+      if (hasAdded && added > 0 && !Number.isNaN(used) && used > 0) {
         const eff = (added / used) * 100;
         stats.push(stat("效率", ico.gauge, `${eff.toFixed(1)}%`));
       }
