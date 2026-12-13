@@ -328,7 +328,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
                 <input class="tmcc-in" type="number" min="0" step="0.01" value="0">
                 <span class="tmcc-unit">元</span>
               </div>
-              <div class="tmcc-hint tmcc-mode-hint">切换方式时按已有费用自动换算</div>
               <div class="tmcc-hint tmcc-preview"><span>预计写入</span><span class="tmcc-sum-v">¥0.00</span></div>
             </div>
           </div>
@@ -353,7 +352,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const unit = overlay.querySelector(".tmcc-unit");
     const priceLab = overlay.querySelector(".tmcc-price-lab");
     const amount = overlay.querySelector(".tmcc-sum-v");
-    const modeHint = overlay.querySelector(".tmcc-mode-hint");
     const detailEl = overlay.querySelector("#tmcc-detail");
     const socEl = overlay.querySelector("#tmcc-soc");
     const statsEl = overlay.querySelector("#tmcc-stats");
@@ -403,16 +401,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
       amount.textContent = "¥" + total.toFixed(2);
       unit.textContent = mode === "total" ? "元" : mode === "per_kwh" ? "元/度" : "元/分钟";
       priceLab.textContent = mode === "total" ? "总金额" : "单价";
-      const oldCost = Number(c.cost) || 0;
-      const baseKwh = Math.max(Number(c.energy_used) || 0, Number(c.energy_added) || 0);
-      const mins = Number(c.duration_min) || 0;
-      if (mode === "total") {
-        modeHint.textContent = "切换方式时按已有费用自动换算";
-      } else if (mode === "per_kwh") {
-        modeHint.textContent = `由已有费用 ¥${oldCost.toFixed(2)} ÷ ${baseKwh.toFixed(1)} 度换算`;
-      } else {
-        modeHint.textContent = `由已有费用 ¥${oldCost.toFixed(2)} ÷ ${mins} 分钟换算`;
-      }
 
       // 充电信息
       const detail = [];
