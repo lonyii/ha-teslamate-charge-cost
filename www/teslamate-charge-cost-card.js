@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.55";
+const CARD_JS_VERSION = "1.2.56";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -143,13 +143,6 @@ function loadAMap(jsKey, securityCode) {
   });
 }
 // 车辆定位标记 HTML：蓝色圆形车图标 + 下方地点小字
-// 昼夜切换按钮图标：当前为 dark 时显示太阳（点击转日间），否则显示月亮（点击转夜间）
-function tmccThemeIcon(dark) {
-  return dark
-    ? '<svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0V3a1 1 0 0 1 1-1zm0 18a1 1 0 0 1 1 1v2a1 1 0 0 1-2 0v-2a1 1 0 0 1 1-1zM2 12a1 1 0 0 1 1-1h2a1 1 0 0 1 0 2H3a1 1 0 0 1-1-1zm18 0a1 1 0 0 1 1-1h2a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1zM4.2 4.2a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4L4.2 5.6a1 1 0 0 1 0-1.4zm13.2 13.2a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4l-1.4-1.4a1 1 0 0 1 0-1.4zM19.8 4.2a1 1 0 0 1 0 1.4l-1.4 1.4a1 1 0 0 1-1.4-1.4l1.4-1.4a1 1 0 0 1 1.4 0zM6.6 17.4a1 1 0 0 1 0 1.4L5.2 20.2a1 1 0 0 1-1.4-1.4l1.4-1.4a1 1 0 0 1 1.4 0z"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
-}
-
 function tmccCarMarkerHtml(label) {
   const car = '<svg viewBox="0 0 24 24"><path d="M5 11l1.4-4.2A2 2 0 0 1 8.3 5.5h7.4a2 2 0 0 1 1.9 1.3L19 11h.5a1.5 1.5 0 0 1 1.5 1.5V17a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11H5zm1.7-.5h10.6l-1.1-3.2a.7.7 0 0 0-.7-.5H8.5a.7.7 0 0 0-.7.5L6.7 10.5zM7 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>';
   const text = label ? `<div class="tmcc-car-label">${esc(label)}</div>` : "";
@@ -278,8 +271,7 @@ function ensureStyle() {
 .tmcc-mapdlg{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color);animation:tmccFade .18s ease-out}
 .tmcc-mapdlg-hd{flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 .tmcc-mapdlg-hd span{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tmcc-mapdlg-x,.tmcc-map-theme{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
-.tmcc-map-theme svg{width:18px;height:18px;fill:currentColor}
+.tmcc-mapdlg-x{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
 .tmcc-mapdlg-body{flex:1;min-height:0;position:relative}
 .tmcc-mapdlg-body .amap-container,.tmcc-mapdlg-body .leaflet-container{width:100%;height:100%}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
@@ -601,6 +593,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     if (hass && hass.themes && typeof hass.themes.darkMode === "boolean") {
       if (this._lastDarkMode !== undefined && this._lastDarkMode !== hass.themes.darkMode) {
         if (this._mapThemeSync) { try { this._mapThemeSync(hass.themes.darkMode); } catch (e) { /* ignore */ } }
+        if (this._thumbThemeSync) { try { this._thumbThemeSync(hass.themes.darkMode); } catch (e) { /* ignore */ } }
       }
       this._lastDarkMode = hass.themes.darkMode;
     }
@@ -1192,7 +1185,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     overlay._tmccCleanup = destroyThumb;
 
     // 渲染顶部缩略地图（不可交互）
-    const renderMap = async () => {
+    const renderMap = async (forceDark) => {
       const showMap = () => bd.classList.add("map-on");
       const hideMap = () => bd.classList.remove("map-on");
       if (mapProvider === "none") { mapCard.hidden = true; hideMap(); return; }
@@ -1201,7 +1194,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (!coord) { destroyThumb(); mapCard.hidden = true; hideMap(); return; }
       mapCard.hidden = false;
       showMap();
-      const dark = tmccIsDark();
+      const dark = typeof forceDark === "boolean" ? forceDark : tmccIsDark();
       destroyThumb();
       try {
         if (mapProvider === "amap") {
@@ -1242,6 +1235,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
       }
     };
 
+    // HA 主题切换时重建缩略图底图（高德夜间样式在构造时传入才生效）
+    const self2 = this;
+    self2._thumbThemeSync = (isDark) => { if (this._dialog) renderMap(!!isDark); };
+
     // 点击地图卡片：弹出全屏可缩放、拖动地图
     mapCard.addEventListener("click", () => {
       const c = currentCharge();
@@ -1254,7 +1251,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
       dlg.innerHTML = `
         <div class="tmcc-mapdlg-hd">
           <span>${esc(addressOf(c))}</span>
-          <button class="tmcc-map-theme" aria-label="切换昼夜">${tmccThemeIcon(dark)}</button>
           <button class="tmcc-mapdlg-x" aria-label="关闭">×</button>
         </div>
         <div class="tmcc-mapdlg-body" id="${bodyId}"></div>`;
@@ -1269,70 +1265,70 @@ class TeslaMateChargeCostCard extends HTMLElement {
       };
       dlg.querySelector(".tmcc-mapdlg-x").addEventListener("click", close);
       dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-      const themeBtn = dlg.querySelector(".tmcc-map-theme");
-      let userOverride = false; // 手动切过之后不再跟随 HA 主题
-      // 实时切换昼夜：高德 setMapStyle，CARTO setUrl，不重建地图
-      const applyTheme = () => {
-        if (themeBtn) themeBtn.innerHTML = tmccThemeIcon(dark);
-        if (!dlg._map) return;
+      const body = dlg.querySelector("#" + bodyId);
+      // 挂载/重建全屏地图。高德夜间样式在构造时传入最可靠（setMapStyle 在 2.0 有 timing 问题）
+      const mountFullMap = async () => {
+        try { if (dlg._map) { if (dlg._map.destroy) dlg._map.destroy(); else if (window.L && dlg._map.remove) dlg._map.remove(); } } catch (e) {}
+        dlg._map = null; dlg._tile = null;
+        body.innerHTML = "";
         if (mapProvider === "amap") {
-          if (dlg._map.setMapStyle) dlg._map.setMapStyle(dark ? "amap://styles/dark" : "amap://styles/normal");
+          await loadAMap(amapKey, amapSec);
+          if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
+          dlg._map = new window.AMap.Map(body, {
+            center: [coord[1], coord[0]], zoom: 16,
+            mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            features: AMAP_FEATURES,
+          });
+          new window.AMap.Marker({
+            position: [coord[1], coord[0]], map: dlg._map,
+            content: tmccCarMarkerHtml(addressOf(c)),
+            offset: new window.AMap.Pixel(-16, -48),
+          });
+        } else {
+          await loadLeaflet();
+          if (typeof window.L === "undefined") throw new Error("Leaflet 加载失败");
+          dlg._map = window.L.map(body, { zoomControl: true }).setView(coord, 16);
+          dlg._tile = window.L.tileLayer(cartoTileUrl(dark), {
+            subdomains: cartoSubdomains, maxZoom: 19,
+            attribution: cartoAttribution,
+          }).addTo(dlg._map);
+          window.L.marker(coord, {
+            icon: window.L.divIcon({
+              className: "", html: tmccCarMarkerHtml(addressOf(c)),
+              iconSize: [32, 64], iconAnchor: [16, 48],
+            }),
+          }).addTo(dlg._map);
+        }
+      };
+      // 主题切换：高德重建地图；CARTO 直接换瓦片 URL
+      const applyTheme = () => {
+        if (!dlg.isConnected) return;
+        if (mapProvider === "amap") {
+          mountFullMap().catch((e) => { body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`; });
         } else if (dlg._tile) {
           dlg._tile.setUrl(cartoTileUrl(dark));
         }
       };
-      themeBtn.addEventListener("click", () => { dark = !dark; userOverride = true; applyTheme(); });
       // 由 hass.themes.darkMode 驱动的主题同步（HA 切换主题时 set hass 会触发）
       self._mapThemeSync = (isDark) => {
-        if (userOverride || !dlg.isConnected) return;
+        if (!dlg.isConnected) return;
         dark = !!isDark;
         applyTheme();
       };
-      // 跟随 HA 主题变化（未手动覆盖时）
+      // 兜底：跟随 HA 主题变化
       try {
         let last = dark;
         themeObserver = new MutationObserver(() => {
-          if (userOverride || !dlg.isConnected) return;
+          if (!dlg.isConnected) return;
           const now = tmccIsDark();
           if (now !== last) { last = now; dark = now; applyTheme(); }
         });
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
         themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
       } catch (e) { /* ignore */ }
-      const body = dlg.querySelector("#" + bodyId);
-      (async () => {
-        try {
-          if (mapProvider === "amap") {
-            await loadAMap(amapKey, amapSec);
-            dlg._map = new window.AMap.Map(body, {
-              center: [coord[1], coord[0]], zoom: 16,
-              mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
-              features: AMAP_FEATURES,
-            });
-            new window.AMap.Marker({
-              position: [coord[1], coord[0]], map: dlg._map,
-              content: tmccCarMarkerHtml(addressOf(c)),
-              offset: new window.AMap.Pixel(-16, -48),
-            });
-          } else {
-            await loadLeaflet();
-            dlg._map = window.L.map(body, { zoomControl: true }).setView(coord, 16);
-            dlg._tile = window.L.tileLayer(cartoTileUrl(dark), {
-              subdomains: cartoSubdomains, maxZoom: 19,
-              attribution: cartoAttribution,
-            }).addTo(dlg._map);
-            window.L.marker(coord, {
-              icon: window.L.divIcon({
-                className: "", html: tmccCarMarkerHtml(addressOf(c)),
-                iconSize: [32, 64], iconAnchor: [16, 48],
-              }),
-            }).addTo(dlg._map);
-          }
-          applyTheme();
-        } catch (e) {
-          body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
-        }
-      })();
+      mountFullMap().catch((e) => {
+        body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
+      });
     });
 
     // 图表：电池电量(蓝,左轴%)+充电功率(绿,右轴kW)双折线；电池加热以半透明橙线画在 0 刻度
@@ -1612,6 +1608,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const dlg = this._dialog;
     if (!dlg) return;
     this._dialog = null;
+    this._thumbThemeSync = null;
     try { if (dlg._tmccCleanup) dlg._tmccCleanup(); } catch (e) { /* ignore */ }
     if (!dlg.parentNode) return;
     dlg.classList.add("tmcc-closing");
