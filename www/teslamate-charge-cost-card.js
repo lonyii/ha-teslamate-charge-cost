@@ -17,6 +17,14 @@ function shortDate(value) {
   return `${d.getMonth() + 1}-${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+function energyText(value) {
+  return value === null || value === undefined ? "-" : esc(value) + " kWh";
+}
+
+function socText(start, end) {
+  return start === null || start === undefined ? "-" : `${esc(start)}% → ${esc(end)}%`;
+}
+
 class TeslaMateChargeCostCard extends HTMLElement {
   constructor() {
     super();
@@ -173,8 +181,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
         <div class="tmcc-kv"><p class="tmcc-lab">时间</p><p class="tmcc-val">${esc(shortDate(c.start_date))} – ${esc(shortDate(c.end_date))}</p></div>
         <div class="tmcc-kv"><p class="tmcc-lab">时长</p><p class="tmcc-val">${esc(c.duration_min)} 分钟</p></div>
         <div class="tmcc-kv"><p class="tmcc-lab">地点</p><p class="tmcc-val">${esc(c.address || "-")}</p></div>
-        <div class="tmcc-kv"><p class="tmcc-lab">SOC</p><p class="tmcc-val">${esc(c.soc_start)}% → ${esc(c.soc_end)}%</p></div>
-        <div class="tmcc-kv"><p class="tmcc-lab">充入</p><p class="tmcc-val">${esc(c.energy_added)} kWh</p></div>
+        <div class="tmcc-kv"><p class="tmcc-lab">SOC</p><p class="tmcc-val">${socText(c.soc_start, c.soc_end)}</p></div>
+        <div class="tmcc-kv"><p class="tmcc-lab">充入</p><p class="tmcc-val">${energyText(c.energy_added)}</p></div>
         <div class="tmcc-kv"><p class="tmcc-lab">用能</p><p class="tmcc-val">${esc(c.energy_used)} kWh</p></div>`;
     };
 

@@ -1,4 +1,4 @@
-"""Client for TeslaMateApi (read) and TeslaMate Web UI LiveView (write)."""
+"""Client for TeslaMate Web UI (read + write) and optional TeslaMateApi (read)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,16 @@ from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_API_PASSWORD, CONF_API_URL, CONF_API_USERNAME, CONF_BASE_URL, CONF_CAR_ID, CONF_PASSWORD, CONF_USERNAME
+from .const import (
+    CONF_API_PASSWORD,
+    CONF_API_URL,
+    CONF_API_USERNAME,
+    CONF_BASE_URL,
+    CONF_CAR_ID,
+    CONF_CAR_NAME,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,6 +32,13 @@ _RE_SESSION = re.compile(r'data-phx-session="([^"]+)"')
 _RE_STATIC = re.compile(r'data-phx-static="([^"]+)"')
 _RE_VIEW = re.compile(r'<div id="(phx-[^"]+)" data-phx-main')
 _RE_ASSETS = re.compile(r'(?:href|src)="(/assets/[^"]+)"')
+_RE_DATES = re.compile(r'data-start-date="([^"]+)"\s+data-end-date="([^"]+)"')
+_RE_CAR = re.compile(r'id="car-tag".*?<span class="tag">\s*([^<]+?)\s*</span>', re.S)
+_RE_ENERGY = re.compile(r'id="energy-tag".*?<span class="tag">\s*([\d.]+)\s*kWh', re.S)
+_RE_DURATION = re.compile(r'id="duration-tag".*?<span class="tag">\s*(\d+)\s*min', re.S)
+_RE_ADDRESS = re.compile(r'id="location-tag".*?<span class="tag">\s*([^<]+?)\s*</span>', re.S)
+_RE_COST = re.compile(r'id="charging_process_cost"[^>]*value="([^"]*)"')
+_RE_POSITION = re.compile(r'id="position_\d+"[^>]*value="([^"]+)"')
 
 
 def _basic(user: str, password: str) -> str:
@@ -37,49 +53,63 @@ def _ws_url(base_url: str) -> str:
     return urlunparse(parsed._replace(scheme=scheme))
 
 
+def _first(regex, text: str, default=None):
+    match = regex.search(text)
+    return match.group(1) if match else default
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(text or "")).strip()
+
+
 class TeslaMateClient:
-    """Small client using only aiohttp, which Home Assistant already provides."""
+    """Read charges from Web UI and write cost through its LiveView form."""
 
     def __init__(self, hass, config: dict):
         self.hass = hass
-        self.api_url = config[CONF_API_URL].rstrip("/")
-        self.base_url = config[CONF_BASE_URL].rstrip("/")
-        self.api_user = config[CONF_API_USERNAME]
-        self.api_pass = config[CONF_API_PASSWORD]
-        self.user = config[CONF_USERNAME]
-        self.password = config[CONF_PASSWORD]
+        self.api_url = (config.get(CONF_API_URL) or "").rstrip("/")
+        self.base_url = (config.get(CONF_BASE_URL) or "").rstrip("/")
+        self.api_user = config.get(CONF_API_USERNAME) or ""
+        self.api_pass = config.get(CONF_API_PASSWORD) or ""
+        self.user = config.get(CONF_USERNAME) or ""
+        self.password = config.get(CONF_PASSWORD) or ""
         self.car_id = int(config.get(CONF_CAR_ID, 1))
+        self.car_name = (config.get(CONF_CAR_NAME) or "").strip()
         self.session = async_get_clientsession(hass)
-        self._api_auth = _basic(self.api_user, self.api_pass)
+        self._api_auth = _basic(self.api_user, self.api_pass) if self.api_url else None
         self._web_auth = _basic(self.user, self.password)
+        self._web_cache: dict = {"ts": None, "charges": []}
+
+    async def _async_web_get(self, path: str) -> tuple[int, str]:
+        async with self.session.get(
+            self.base_url + path,
+            headers={"Authorization": self._web_auth},
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as resp:
+            return resp.status, await resp.text()
 
     async def async_validate(self) -> str:
-        """Validate both endpoints. Returns 'ok' or raises."""
-        try:
-            async with self.session.get(
-                f"{self.api_url}/api/v1/cars/{self.car_id}/status",
-                headers={"Authorization": self._api_auth},
-                timeout=aiohttp.ClientTimeout(total=15),
-            ) as resp:
-                if resp.status == 401:
-                    return "cannot_connect_api"
-                if resp.status != 200:
-                    return "invalid_car"
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            return "cannot_connect_api"
+        """Validate Web UI always; validate API only when configured."""
+        if self.api_url:
+            try:
+                async with self.session.get(
+                    f"{self.api_url}/api/v1/cars/{self.car_id}/status",
+                    headers={"Authorization": self._api_auth},
+                    timeout=aiohttp.ClientTimeout(total=15),
+                ) as resp:
+                    if resp.status == 401:
+                        return "cannot_connect_api"
+                    if resp.status != 200:
+                        return "invalid_car"
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                return "cannot_connect_api"
 
         try:
-            async with self.session.get(
-                self.base_url + "/",
-                headers={"Authorization": self._web_auth},
-                timeout=aiohttp.ClientTimeout(total=15),
-            ) as resp:
-                text = await resp.text()
-                if resp.status != 200 or "TeslaMate" not in text:
-                    return "cannot_connect_web"
+            status, text = await self._async_web_get("/")
+            if status != 200 or "TeslaMate" not in text:
+                return "cannot_connect_web"
         except (aiohttp.ClientError, asyncio.TimeoutError):
             return "cannot_connect_web"
-
         return "ok"
 
     async def _fetch_charge_window(self, start: datetime, end: datetime) -> list:
@@ -98,22 +128,20 @@ class TeslaMateClient:
             data = await resp.json(content_type=None)
         return (data.get("data") or {}).get("charges") or []
 
-    async def async_list_charges(self, limit: int = 20, only_zero_cost: bool = True) -> list:
-        """Fetch charges with adaptive year/month windows to bypass the 100-row API cap."""
+    async def _async_api_charges(self) -> list:
+        """Adaptive year/month windows to bypass the API 100-row cap."""
         now = datetime.now(timezone.utc)
-        windows = []
-        for year in range(2020, now.year + 2):
-            windows.append(
-                (datetime(year, 1, 1, tzinfo=timezone.utc), datetime(year + 1, 1, 1, tzinfo=timezone.utc))
-            )
-
         raw: dict[int, dict] = {}
-        for start, end in windows:
+        for year in range(2020, now.year + 2):
+            start = datetime(year, 1, 1, tzinfo=timezone.utc)
+            end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
             rows = await self._fetch_charge_window(start, end)
             if len(rows) >= 100:
                 month = start
                 while month < end:
-                    next_month = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1, tzinfo=timezone.utc)
+                    next_month = datetime(
+                        month.year + (month.month == 12), month.month % 12 + 1, 1, tzinfo=timezone.utc
+                    )
                     for row in await self._fetch_charge_window(month, next_month):
                         raw[row["charge_id"]] = row
                     month = next_month
@@ -123,9 +151,6 @@ class TeslaMateClient:
 
         charges = []
         for row in raw.values():
-            cost = row.get("cost") or 0
-            if only_zero_cost and float(cost) != 0:
-                continue
             battery = row.get("battery_details") or {}
             charges.append(
                 {
@@ -138,23 +163,95 @@ class TeslaMateClient:
                     "duration_min": int(row.get("duration_min") or 0),
                     "soc_start": battery.get("start_battery_level"),
                     "soc_end": battery.get("end_battery_level"),
-                    "cost": round(float(cost), 2),
+                    "cost": round(float(row.get("cost") or 0), 2),
+                    "car_name": "",
                 }
             )
+        return charges
+
+    def _parse_web_page(self, charge_id: int, text: str) -> dict | None:
+        dates = _RE_DATES.search(text)
+        if not dates:
+            return None
+        position = _RE_POSITION.search(text)
+        lat = lon = None
+        if position:
+            parts = position.group(1).split(",")
+            if len(parts) >= 2:
+                try:
+                    lat, lon = float(parts[0]), float(parts[1])
+                except ValueError:
+                    pass
+        cost_raw = _first(_RE_COST, text, "0") or "0"
+        try:
+            cost = round(float(cost_raw), 2)
+        except ValueError:
+            cost = 0.0
+        energy_raw = _first(_RE_ENERGY, text, "0") or "0"
+        duration_raw = _first(_RE_DURATION, text, "0") or "0"
+        return {
+            "charge_id": charge_id,
+            "start_date": dates.group(1),
+            "end_date": dates.group(2),
+            "address": _clean(_first(_RE_ADDRESS, text, "") or ""),
+            "energy_added": None,
+            "energy_used": round(float(energy_raw), 2),
+            "duration_min": int(duration_raw),
+            "soc_start": None,
+            "soc_end": None,
+            "cost": cost,
+            "latitude": lat,
+            "longitude": lon,
+            "car_name": _clean(_first(_RE_CAR, text, "") or ""),
+        }
+
+    async def _async_web_charges(self) -> list:
+        """Scan /charge-cost/{id} pages; cache for one hour."""
+        now = datetime.now(timezone.utc)
+        cached_ts = self._web_cache.get("ts")
+        if cached_ts and (now - cached_ts).total_seconds() < 3600:
+            return list(self._web_cache.get("charges", []))
+
+        charges = []
+        misses = 0
+        for charge_id in range(1, 5001):
+            try:
+                status, text = await self._async_web_get(f"/charge-cost/{charge_id}")
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                misses += 1
+                if misses >= 30:
+                    break
+                continue
+            if status == 404:
+                misses += 1
+                if misses >= 30:
+                    break
+                continue
+            if status == 200 and "data-phx-session" in text:
+                misses = 0
+                parsed = self._parse_web_page(charge_id, text)
+                if parsed:
+                    charges.append(parsed)
+
+        self._web_cache = {"ts": now, "charges": charges}
+        return list(charges)
+
+    async def async_list_charges(self, limit: int = 20, only_zero_cost: bool = True) -> list:
+        charges = await self._async_api_charges() if self.api_url else await self._async_web_charges()
+
+        if self.car_name:
+            charges = [c for c in charges if c.get("car_name") == self.car_name]
+        if only_zero_cost:
+            charges = [c for c in charges if float(c.get("cost") or 0) == 0]
         charges.sort(key=lambda c: c.get("start_date") or "", reverse=True)
         return charges[:limit]
 
     async def async_set_cost(self, charge_id: int, mode: str, value: float) -> dict:
         """Write a charge cost through the official TeslaMate Web UI LiveView form."""
         page_url = f"{self.base_url}/charge-cost/{int(charge_id)}"
-        async with self.session.get(
-            page_url,
-            headers={"Authorization": self._web_auth},
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as resp:
-            html_text = await resp.text()
-            if resp.status != 200 or "data-phx-session" not in html_text:
-                raise RuntimeError(f"无法打开充电费用页面 {page_url}（HTTP {resp.status}）")
+        status, html_text = await self._async_web_get(f"/charge-cost/{int(charge_id)}")
+        if status != 200 or "data-phx-session" not in html_text:
+            raise RuntimeError(f"无法打开充电费用页面 {page_url}（HTTP {status}）")
 
         csrf = _RE_CSRF.search(html_text)
         session = _RE_SESSION.search(html_text)
@@ -226,6 +323,7 @@ class TeslaMateClient:
                 if frame[3] == "phx_reply" and str(frame[1]) == "5":
                     if frame[4].get("status") != "ok":
                         raise RuntimeError(f"保存失败: {frame[4]}")
+                    self._web_cache["ts"] = None
                     return {"charge_id": charge_id, "mode": mode, "value": float(value), "joined": joined}
                 if frame[3] == "phx_error":
                     raise RuntimeError(f"LiveView 错误: {frame[4]}")

@@ -15,6 +15,7 @@ from .const import (
     CONF_API_USERNAME,
     CONF_BASE_URL,
     CONF_CAR_ID,
+    CONF_CAR_NAME,
     DEFAULT_CAR_ID,
     DOMAIN,
 )
@@ -22,13 +23,14 @@ from .const import (
 
 DATA_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_API_URL): cv.url,
-        vol.Required(CONF_API_USERNAME): str,
-        vol.Required(CONF_API_PASSWORD): str,
+        vol.Optional(CONF_API_URL, default=""): vol.Any("", cv.url),
+        vol.Optional(CONF_API_USERNAME, default=""): str,
+        vol.Optional(CONF_API_PASSWORD, default=""): str,
         vol.Required(CONF_BASE_URL): cv.url,
         vol.Required(CONF_USERNAME): str,
         vol.Required(CONF_PASSWORD): str,
         vol.Optional(CONF_CAR_ID, default=DEFAULT_CAR_ID): cv.positive_int,
+        vol.Optional(CONF_CAR_NAME, default=""): str,
     }
 )
 
@@ -41,7 +43,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         errors = {}
         if user_input is not None:
-            await self.async_set_unique_id(f"{user_input[CONF_API_URL].rstrip('/')}|{user_input[CONF_CAR_ID]}")
+            await self.async_set_unique_id(
+                f"{(user_input.get(CONF_API_URL) or user_input[CONF_BASE_URL]).rstrip('/')}"
+                f"|{user_input[CONF_CAR_ID]}|{user_input.get(CONF_CAR_NAME, '')}"
+            )
             self._abort_if_unique_id_configured()
             client = TeslaMateClient(self.hass, user_input)
             result = await client.async_validate()
@@ -79,7 +84,11 @@ class OptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_CAR_ID,
                         default=self.config_entry.data.get(CONF_CAR_ID, DEFAULT_CAR_ID),
-                    ): cv.positive_int
+                    ): cv.positive_int,
+                    vol.Optional(
+                        CONF_CAR_NAME,
+                        default=self.config_entry.data.get(CONF_CAR_NAME, ""),
+                    ): str,
                 }
             ),
         )

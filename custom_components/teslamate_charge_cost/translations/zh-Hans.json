@@ -3,15 +3,16 @@
     "step": {
       "user": {
         "title": "TeslaMate 充电费用",
-        "description": "填写 TeslaMateApi（只读）和 TeslaMate Web UI（写入）的连接信息。所有密码只保存在 Home Assistant 配置中。",
+        "description": "默认只用 TeslaMate Web UI 读写，一组账号即可。TeslaMateApi 字段选填，填写后可获得充入电量和 SOC。所有密码只保存在 Home Assistant 配置中。",
         "data": {
-          "api_url": "TeslaMateApi 地址",
-          "api_username": "TeslaMateApi 用户名",
-          "api_password": "TeslaMateApi 密码",
+          "api_url": "TeslaMateApi 地址（选填）",
+          "api_username": "TeslaMateApi 用户名（选填）",
+          "api_password": "TeslaMateApi 密码（选填）",
           "base_url": "TeslaMate Web UI 地址",
           "username": "Web UI 用户名",
           "password": "Web UI 密码",
-          "car_id": "车辆 ID（默认 1）"
+          "car_id": "车辆 ID（默认 1）",
+          "car_name": "车辆名称（选填，多车时用于过滤）"
         }
       }
     },

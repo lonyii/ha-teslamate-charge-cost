@@ -5,6 +5,7 @@
 - 电脑端居中弹窗，手机端底部弹层
 - 默认选中最后一次充电记录，可下拉切换其他零费用记录
 - 支持三种计价方式：总金额 / 每度电 / 每分钟，金额实时预览
+- 默认只用一组 TeslaMate Web UI 账号即可读写；TeslaMateApi 字段保留为选填，填上后可显示充入电量和 SOC
 - 认证信息只在 Home Assistant 配置页面填写，不写入 YAML，仓库中不含任何密码
 - 写入走 TeslaMate Web UI 自带的费用编辑表单（Phoenix LiveView），不需要数据库账号
 
@@ -20,13 +21,20 @@
 
 | 字段 | 说明 |
 |---|---|
-| TeslaMateApi 地址 | 例如 `https://teslamateapi.example.com:16666` |
-| TeslaMateApi 用户名 / 密码 | 只读接口凭据，用来拉取充电记录 |
 | TeslaMate Web UI 地址 | 例如 `https://teslamate.example.com:16666` |
-| Web UI 用户名 / 密码 | 用来写入费用；需要能直接用 Basic 认证访问该地址 |
+| Web UI 用户名 / 密码 | 必填；读写都靠它，需要能直接用 Basic 认证访问该地址 |
 | 车辆 ID | 默认 `1` |
+| 车辆名称 | 选填；多车时按 Web UI 页面上的车名过滤 |
+| TeslaMateApi 地址 | 选填，例如 `https://teslamateapi.example.com:16666` |
+| TeslaMateApi 用户名 / 密码 | 选填；填写后列表会额外显示充入电量和 SOC |
 
 密码由 Home Assistant 保存在配置条目中，卡片和前端都拿不到密码。
+
+### 只用 Web UI 时的行为
+
+集成会扫描 `/charge-cost/{id}` 页面来列出充电记录：404 表示不存在，连续 30 个 404 停止；结果缓存 1 小时。页面能读到时间、地点、用能、时长、经纬度、当前费用和车名，但读不到充入电量和 SOC。因此卡片上的金额预览按**用能**估算，会比 TeslaMate 实际写入值略小；写入的 `per_kwh` 仍由 TeslaMate 按 `max(充入, 用能)` 计算，不受影响。
+
+首次打开卡片需要扫描一次，之后走缓存。多车场景建议填“车辆名称”。
 
 ## 卡片用法
 

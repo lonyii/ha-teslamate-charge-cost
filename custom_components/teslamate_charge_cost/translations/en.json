@@ -3,15 +3,16 @@
     "step": {
       "user": {
         "title": "TeslaMate Charge Cost",
-        "description": "Enter TeslaMateApi (read) and TeslaMate Web UI (write) details. Passwords are stored only in Home Assistant.",
+        "description": "Web UI only is enough by default. TeslaMateApi fields are optional and add energy added / SOC. Passwords are stored only in Home Assistant.",
         "data": {
-          "api_url": "TeslaMateApi URL",
-          "api_username": "TeslaMateApi username",
-          "api_password": "TeslaMateApi password",
+          "api_url": "TeslaMateApi URL (optional)",
+          "api_username": "TeslaMateApi username (optional)",
+          "api_password": "TeslaMateApi password (optional)",
           "base_url": "TeslaMate Web UI URL",
           "username": "Web UI username",
           "password": "Web UI password",
-          "car_id": "Car ID (default 1)"
+          "car_id": "Car ID (default 1)",
+          "car_name": "Car name (optional, for multi-car filtering)"
         }
       }
     },
