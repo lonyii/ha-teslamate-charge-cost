@@ -14,6 +14,8 @@
     code{background:#eee;padding:2px 5px;border-radius:4px}
     .demo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:24px}
     .tile-wrap{border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color);overflow:hidden}
+    /* 无 ha-icon 环境：徽章 demo 的内联占位 svg 默认撑满，限定尺寸避免遮挡弹窗 */
+    hui-badge .tmcc-native-badge > span > svg,hui-badge .tmcc-native-badge > svg{width:20px;height:20px}
   </style>
 </head>
 <body>
@@ -24,6 +26,7 @@
 title: 登记充电费用</code></pre>
   <div class="demo-grid" id="demo"></div>
 
+  <script src="mock-detail.js"></script>
   <script src="../www/teslamate-charge-cost-card.js"></script>
   <script>
     const mockCharges = [
@@ -60,6 +63,9 @@ title: 登记充电费用</code></pre>
       },
       callWS: async (msg) => {
         console.log("callWS", msg);
+        if (msg.type === "teslamate_charge_cost/detail") {
+          return (window.MOCK_DETAIL || {});
+        }
         return { charges: mockCharges };
       },
       callService: async (domain, service, data) => {
@@ -94,6 +100,14 @@ title: 登记充电费用</code></pre>
     document.body.appendChild(badgeDemo);
     badgeCard.setConfig({ title: "充电费用" });
     badgeCard.hass = hass;
+
+    // 无头验证用：URL 带 ?auto=1 时自动打开第一个磁贴的弹窗
+    if (new URLSearchParams(location.search).get("auto") === "1") {
+      setTimeout(() => {
+        const first = document.querySelector("teslamate-charge-cost-card .tmcc-tile");
+        if (first) first.click();
+      }, 200);
+    }
   </script>
 </body>
 </html>

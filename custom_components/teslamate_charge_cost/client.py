@@ -200,19 +200,47 @@ class TeslaMateClient:
         details = charge.get("charge_details") or []
         powers = []
         heated = False
+        points = []
         for item in details:
             power = (item.get("charger_details") or {}).get("charger_power")
+            pval = None
             if power is not None:
                 try:
-                    powers.append(float(power))
+                    pval = float(power)
+                    powers.append(pval)
                 except (TypeError, ValueError):
                     pass
             if (item.get("battery_info") or {}).get("battery_heater_on"):
                 heated = True
+
+            def _num(value):
+                try:
+                    return float(value)
+                except (TypeError, ValueError):
+                    return None
+
+            points.append(
+                {
+                    "date": item.get("date"),
+                    "soc": _num(item.get("battery_level")),
+                    "power": pval,
+                    "heat": 1 if (item.get("battery_info") or {}).get("battery_heater_on") else 0,
+                    "temp": _num(item.get("outside_temp")),
+                }
+            )
+
+        # 降采样：细节点很多（数百条），按步长取样保留曲线形状，控制 WS 负载
+        max_points = 80
+        step = max(1, len(points) // max_points + 1)
+        series = points[::step]
+        if series and points and series[-1] is not points[-1]:
+            series.append(points[-1])
+
         return {
             "max_power": round(max(powers), 1) if powers else None,
             "avg_power": round(sum(powers) / len(powers), 1) if powers else None,
             "battery_heated": heated,
+            "series": series,
         }
 
     def _parse_web_page(self, charge_id: int, text: str) -> dict | None:

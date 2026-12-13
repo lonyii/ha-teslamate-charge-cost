@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.34";
+const CARD_JS_VERSION = "1.2.35";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -98,15 +98,15 @@ function ensureStyle() {
 .tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:10px 12px 12px;display:flex;flex-direction:column;gap:11px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
 .tmcc-card{flex:none;background:var(--card-background-color,#fff);border:1px solid var(--divider-color);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
-/* 模块标题与内部条目统一从 26px 起排；图标在左侧槽位、加淡色底突出 */
-.tmcc-card-t{position:relative;display:flex;align-items:center;min-height:20px;padding-left:26px;font-size:14px;font-weight:600}
-.tmcc-card-t svg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:20px;height:20px;padding:3px;box-sizing:border-box;border-radius:6px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
+/* 模块标题：图标做左槽位、标题下方通栏横线（参照 TeslaMate app） */
+.tmcc-card-t{display:flex;align-items:center;gap:9px;min-height:24px;padding:0 0 9px;font-size:14px;font-weight:600;border-bottom:1px solid var(--divider-color)}
+.tmcc-card-t svg{width:23px;height:23px;flex:none;padding:4px;box-sizing:border-box;border-radius:7px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
 .tmcc-card[hidden]{display:none !important}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
 .tmcc-stat{display:flex;flex-direction:column;gap:3px}
-.tmcc-stat-k{position:relative;font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;min-height:16px;padding-left:26px}
-.tmcc-stat-k svg{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:16px;height:16px;padding:2px;box-sizing:border-box;border-radius:5px;background:rgba(var(--primary-color-rgb,33,150,243),.10)}
-.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word;padding-left:26px}
+.tmcc-stat-k{position:relative;font-size:11px;color:var(--secondary-text-color);display:flex;align-items:center;min-height:22px;padding-left:32px}
+.tmcc-stat-k svg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:4px;box-sizing:border-box;border-radius:6px;background:rgba(var(--primary-color-rgb,33,150,243),.10)}
+.tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word;padding-left:32px}
 .tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-stat-sub{display:block;font-size:10px;font-weight:400;color:var(--secondary-text-color);line-height:1.3}
 .tmcc-range-sub{font-size:11px;font-weight:400;color:var(--secondary-text-color);margin-left:6px}
@@ -114,6 +114,15 @@ function ensureStyle() {
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
 .tmcc-bar{height:1px;background:var(--divider-color);margin:0}
+/* 图表：电池电量+功率双折线、电池加热条、室外温度折线 */
+.tmcc-chart{display:flex;flex-direction:column;gap:2px}
+.tmcc-chart-lbl{font-size:11px;color:var(--secondary-text-color);font-weight:500;padding:2px 0 0}
+.tmcc-chart svg{display:block;width:100%;height:auto}
+.tmcc-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--secondary-text-color);padding-top:2px}
+.tmcc-chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.tmcc-chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.tmcc-heat{position:relative;height:14px;border-radius:7px;background:rgba(128,128,128,.18);overflow:hidden}
+.tmcc-heat i{position:absolute;top:0;bottom:0;background:#e8913c;border-radius:2px}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：固定在弹窗顶部，不随下方内容滚动 */
@@ -570,6 +579,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
             </div>
             <div class="tmcc-info" id="tmcc-tech"></div>
           </div>
+
+          <div class="tmcc-card" id="tmcc-chart-card" hidden>
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><polyline points="7 15 12 9 17 12 21 6"/></svg>
+              <span>图表</span>
+            </div>
+            <div class="tmcc-chart" id="tmcc-chart"></div>
+          </div>
         </div>
         <div class="tmcc-ft">
           <button class="tmcc-act tmcc-act-ghost tmcc-cancel">关闭</button>
@@ -691,6 +708,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const statsEl = overlay.querySelector("#tmcc-stats");
     const techEl = overlay.querySelector("#tmcc-tech");
     const techCard = overlay.querySelector("#tmcc-tech-card");
+    const chartEl = overlay.querySelector("#tmcc-chart");
+    const chartCard = overlay.querySelector("#tmcc-chart-card");
     let mode = "total";
     const detailCache = new Map();
     let detailSeq = 0;
@@ -819,22 +838,111 @@ class TeslaMateChargeCostCard extends HTMLElement {
       syncSaveState();
     };
 
-    // 技术详情按需加载（详情接口数据量大，切换记录时才拉取并缓存）
+    // 技术详情 + 图表按需渲染（详情接口数据量大，切换记录时才拉取并缓存）
     const renderTech = () => {
       const c = currentCharge();
       if (!c) return;
-      const d = detailCache.get(c.charge_id);
-      if (!d || (d.max_power === null && d.avg_power === null)) {
-        techCard.hidden = true;
-        return;
-      }
+      const d = detailCache.get(c.charge_id) || {};
       const rows = [];
       if (d.max_power !== null && d.max_power !== undefined) rows.push(stat("最大功率", ico.power, `${d.max_power.toFixed(0)} kW`));
       if (d.avg_power !== null && d.avg_power !== undefined) rows.push(stat("平均功率", ico.wave, `${d.avg_power.toFixed(0)} kW`));
       if (d.battery_heated !== undefined) rows.push(stat("电池加热", ico.heat, d.battery_heated ? "开启" : "关闭"));
-      if (!rows.length) { techCard.hidden = true; return; }
-      techEl.innerHTML = rows.join("");
-      techCard.hidden = false;
+      if (rows.length) { techEl.innerHTML = rows.join(""); techCard.hidden = false; }
+      else { techEl.innerHTML = ""; techCard.hidden = true; }
+      renderChart(d);
+    };
+
+    // 图表：SOC(蓝)+功率(绿)双折线、电池加热条、室外温度(红)折线，全部用真实采样点绘制
+    const renderChart = (d) => {
+      const series = Array.isArray(d && d.series) ? d.series : [];
+      const pts = series.filter((p) => p && p.date && (p.soc != null || p.power != null));
+      if (pts.length < 2) { chartCard.hidden = true; chartEl.innerHTML = ""; return; }
+      const W = 300, H = 122, padL = 26, padR = 6, padT = 8, padB = 18;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      const t0 = Date.parse(pts[0].date);
+      const t1 = Date.parse(pts[pts.length - 1].date);
+      const tspan = Number.isFinite(t0) && Number.isFinite(t1) && t1 > t0 ? (t1 - t0) : 0;
+      const n = pts.length;
+      const frac = (p, i) => tspan ? Math.max(0, Math.min(1, (Date.parse(p.date) - t0) / tspan)) : (n > 1 ? i / (n - 1) : 0);
+      const xOf = (p, i) => padL + frac(p, i) * pw;
+      const yOf = (v) => padT + ph * (1 - Math.max(0, Math.min(100, Number(v) || 0)) / 100);
+      const poly = (key) => pts
+        .map((p, i) => (p[key] == null ? null : `${xOf(p, i).toFixed(1)},${yOf(p[key]).toFixed(1)}`))
+        .filter(Boolean).join(" ");
+
+      // 网格 + Y 轴刻度
+      let grid = "";
+      [0, 25, 50, 75, 100].forEach((v) => {
+        const y = yOf(v).toFixed(1);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/>`;
+        grid += `<text x="${padL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="currentColor" fill-opacity=".5">${v}</text>`;
+      });
+      // X 轴时间：首 / 中 / 尾（首尾贴近边缘时改对齐，避免被裁切）
+      const marks = [pts[0], pts[Math.floor(n / 2)], pts[n - 1]];
+      marks.forEach((p, mi) => {
+        const i = pts.indexOf(p);
+        const x = xOf(p, i).toFixed(1);
+        const anchor = mi === 0 ? "start" : mi === marks.length - 1 ? "end" : "middle";
+        grid += `<text x="${x}" y="${H - 4}" text-anchor="${anchor}" font-size="8" fill="currentColor" fill-opacity=".55">${esc(fmtTime(p.date))}</text>`;
+      });
+      const socLine = poly("soc");
+      const powLine = poly("power");
+      const mainSvg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="电池电量与充电功率曲线">`
+        + grid
+        + (powLine ? `<polyline points="${powLine}" fill="none" stroke="#57c08a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>` : "")
+        + (socLine ? `<polyline points="${socLine}" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : "")
+        + `</svg>`;
+
+      // 电池加热条：按 heat=1 的连续区间着色
+      let heatHtml = "";
+      const hpts = series.filter((p) => p && p.date);
+      if (hpts.length > 1) {
+        const ht0 = Date.parse(hpts[0].date), ht1 = Date.parse(hpts[hpts.length - 1].date);
+        const htspan = Number.isFinite(ht0) && Number.isFinite(ht1) && ht1 > ht0 ? (ht1 - ht0) : 0;
+        const hfrac = (p, i) => htspan ? Math.max(0, Math.min(1, (Date.parse(p.date) - ht0) / htspan)) : i / (hpts.length - 1);
+        let start = null;
+        for (let i = 0; i < hpts.length; i++) {
+          const on = hpts[i].heat === 1;
+          if (on && start === null) start = i;
+          if ((!on || i === hpts.length - 1) && start !== null) {
+            const end = on ? i : i - 1;
+            const left = hfrac(hpts[start], start) * 100;
+            const width = Math.max(0.8, (hfrac(hpts[end], end) - hfrac(hpts[start], start)) * 100);
+            heatHtml += `<i style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></i>`;
+            start = null;
+          }
+        }
+      }
+
+      // 室外温度：按实际温度范围绘制
+      const tp = pts.filter((p) => p.temp != null);
+      let tempHtml = "";
+      if (tp.length > 1) {
+        const vals = tp.map((p) => Number(p.temp));
+        let lo = Math.floor(Math.min(...vals)), hi = Math.ceil(Math.max(...vals));
+        // 温度全程恒定（如 10°C）时给上下各留 1 度，避免三点重合挤成一条线
+        if (hi - lo < 2) { lo -= 1; hi += 1; }
+        const spanT = hi - lo || 1;
+        const TH = 84, padTB = 12;
+        const ty = (v) => 4 + (TH - padTB - 4) * (1 - (Number(v) - lo) / spanT);
+        const tline = tp.map((p, i) => `${xOf(p, pts.indexOf(p)).toFixed(1)},${ty(p.temp).toFixed(1)}`).join(" ");
+        let tg = "";
+        [lo, (lo + hi) / 2, hi].forEach((v) => {
+          const y = ty(v).toFixed(1);
+          tg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/>`;
+          tg += `<text x="${padL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="currentColor" fill-opacity=".5">${Number.isInteger(v) ? v : v.toFixed(0)}</text>`;
+        });
+        tempHtml = `<div class="tmcc-chart-lbl">室外温度</div>`
+          + `<svg viewBox="0 0 ${W} ${TH}" preserveAspectRatio="none" role="img" aria-label="室外温度曲线">`
+          + tg + `<polyline points="${tline}" fill="none" stroke="#e05a5a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+      }
+
+      chartEl.innerHTML = mainSvg
+        + `<div class="tmcc-chart-legend"><span><i style="background:#4a90d9"></i>电池电量</span><span><i style="background:#57c08a"></i>充电功率</span></div>`
+        + `<div class="tmcc-chart-lbl">电池加热</div>`
+        + `<div class="tmcc-heat">${heatHtml}</div>`
+        + tempHtml;
+      chartCard.hidden = false;
     };
 
     const loadTech = async () => {
