@@ -38,7 +38,7 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.23`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.24`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
 卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
 
@@ -77,7 +77,17 @@ badges:
     title: 充电费用
 ```
 
-新版 HA 的**标头徽章**（视图顶部的"标头 卡片"里的徽章区，v1.2.19 起支持）同样可用，配置方式相同——在标头卡片的徽章里添加 `custom:teslamate-charge-cost-card`。若编辑器提示"不支持可视化编辑器 / badges 选项不可用"，属正常现象（自定义徽章无法可视化编辑），直接用 YAML 配置即可，不影响显示。
+新版 HA 的**标头徽章**（视图顶部的"标头 卡片"里的徽章区，v1.2.19 起支持）同样可用。在标头卡片的 `badges` 里加一项即可：
+
+```yaml
+type: heading
+heading: Tesla
+badges:
+  - type: custom:teslamate-charge-cost-card
+    title: 充电费用
+```
+
+若编辑器提示"不支持可视化编辑器 / badges 选项不可用"，属正常现象（自定义徽章无法可视化编辑），直接用 YAML 配置即可，不影响显示。
 
 徽章模式下副标题空间有限，默认显示标题；若配置了 `entity` 或 `subtitle` 则显示其值。
 
@@ -101,7 +111,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.23 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.23`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.24 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.24`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ## 说明
 

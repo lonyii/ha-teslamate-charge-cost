@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.23";
+const CARD_JS_VERSION = "1.2.24";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -108,13 +108,12 @@ function ensureStyle() {
 .tmcc-rec-item .tmcc-rec-id{min-width:42px}
 .tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
 .tmcc-rec-item[data-active="1"] .tmcc-rec-check{opacity:1}
-.tmcc-soc{padding:10px 13px;border-radius:11px;background:var(--secondary-background-color)}
+.tmcc-soc{padding:8px 11px;border-radius:11px;background:var(--secondary-background-color)}
 .tmcc-soc:empty{display:none}
-.tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:7px}
+.tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:5px}
 .tmcc-soc-top b{font-size:13px;color:var(--primary-text-color);font-weight:600}
-.tmcc-soc-track{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.28);overflow:hidden}
-.tmcc-soc-fill{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#4aa3e0,#57c08a)}
-.tmcc-soc-foot{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--secondary-text-color)}
+.tmcc-soc-track{position:relative;height:6px;border-radius:3px;background:rgba(128,128,128,.28);overflow:hidden}
+.tmcc-soc-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4aa3e0,#57c08a)}
 .tmcc-hint{font-size:11px;color:var(--secondary-text-color);margin-top:0}
 .tmcc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:9px;background:var(--secondary-background-color)}
 .tmcc-seg-b{padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
@@ -143,9 +142,8 @@ function ensureStyle() {
   .tmcc-bd{gap:8px;padding:3px 12px 8px}
   .tmcc-card{padding:10px 12px;gap:8px}
   .tmcc-info{gap:8px 12px}
-  .tmcc-soc{padding:7px 11px}
-  .tmcc-soc-top{margin-bottom:5px}
-  .tmcc-soc-foot{margin-top:4px}
+  .tmcc-soc{padding:6px 10px}
+  .tmcc-soc-top{margin-bottom:4px}
   .tmcc-fld{gap:5px}
   .tmcc-seg-b{padding:6px 4px}
   .tmcc-in{height:32px}
@@ -598,7 +596,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (c.address) detail.push(stat("地点", ico.bolt, esc(c.address), true, true));
       detailEl.innerHTML = detail.join("");
 
-      // SOC 渐变进度条 + 增量/效率
+      // SOC 进度条：只保留起止/百分比与电量区间，去掉次要说明
       const s0 = Number(c.soc_start);
       const s1 = Number(c.soc_end);
       const hasSoc = c.soc_start !== null && c.soc_start !== undefined && !Number.isNaN(s0);
@@ -608,32 +606,20 @@ class TeslaMateChargeCostCard extends HTMLElement {
         const left = Math.min(s, e);
         const width = Math.abs(e - s);
         const delta = e - s;
-        let foot = "";
-        const added = Number(c.energy_added);
-        const used = Number(c.energy_used);
-        const kwh = !Number.isNaN(used) && used > 0 ? used : added;
-        const mins = Number(c.duration_min) || 0;
-        if (!Number.isNaN(kwh) && kwh > 0) {
-          const pctPerHour = mins > 0 ? (delta / (mins / 60)).toFixed(1) : "0.0";
-          foot = `<span>电量增加 ${delta > 0 ? "+" : ""}${delta.toFixed(0)}%</span><span>${pctPerHour}%/h · ${kwh.toFixed(1)} kWh</span>`;
-        } else {
-          foot = `<span>电量变化 ${delta > 0 ? "+" : ""}${delta.toFixed(0)}%</span>`;
-        }
+        const label = width > 0 ? `${s}% → ${e}%` : `${e}%`;
         socEl.innerHTML = `
-          <div class="tmcc-soc-top"><span>电量变化</span><b>${esc(c.soc_start)}% → ${esc(c.soc_end)}%</b></div>
-          <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:${left}%;width:${width}%"></div></div>
-          <div class="tmcc-soc-foot">${foot}</div>`;
+          <div class="tmcc-soc-top"><span>${esc(label)}</span><b>${delta > 0 ? "+" : ""}${delta.toFixed(0)}%</b></div>
+          <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:${left}%;width:${width}%"></div></div>`;
       } else {
-        // 无 SOC 数据（Web UI-only 模式）时，用充电量占电池容量的比例估算进度条，按百分比显示
+        // 无 SOC 数据时按充电量占电池容量估算，只显示电量与百分比
         const used = Number(c.energy_used);
         const kwh = !Number.isNaN(used) && used > 0 ? used : 0;
         const cap = Number(this._config.battery_capacity) || 60;
         if (kwh > 0) {
           const pct = Math.max(1, Math.min(100, (kwh / cap) * 100));
           socEl.innerHTML = `
-            <div class="tmcc-soc-top"><span>电量进度（估算）</span><b>${pct.toFixed(0)}%</b></div>
-            <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:0%;width:${pct}%"></div></div>
-            <div class="tmcc-soc-foot"><span>${kwh.toFixed(1)} / ${cap} kWh</span><span>按电池容量估算</span></div>`;
+            <div class="tmcc-soc-top"><span>${kwh.toFixed(1)} / ${cap} kWh</span><b>${pct.toFixed(0)}%</b></div>
+            <div class="tmcc-soc-track"><div class="tmcc-soc-fill" style="left:0%;width:${pct}%"></div></div>`;
         } else {
           socEl.innerHTML = "";
         }
