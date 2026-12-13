@@ -249,9 +249,19 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   _isBadge() {
-    // HA 徽章容器为 <hui-badge>（light DOM），据此判断当前是否作为徽章渲染
-    const p = this.parentElement;
-    return !!(p && (p.tagName === "HUI-BADGE" || (p.classList && p.classList.contains("badge"))));
+    // 徽章容器（light DOM）：旧版顶栏 <hui-badge>、新版标头 <hui-heading-badge>
+    // 沿父链向上找，兼容中间包装层
+    let el = this.parentElement;
+    let depth = 0;
+    while (el && depth < 4) {
+      const tag = el.tagName;
+      if (tag === "HUI-BADGE" || tag === "HUI-HEADING-BADGE" ||
+          tag === "HA-HEADING-BADGE" || tag === "HA-BADGE") return true;
+      if (el.classList && (el.classList.contains("badge") || el.classList.contains("heading-badge"))) return true;
+      el = el.parentElement;
+      depth++;
+    }
+    return false;
   }
 
   render() {
