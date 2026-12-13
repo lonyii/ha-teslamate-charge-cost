@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.5";
+const CARD_JS_VERSION = "2.1.6";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -215,8 +215,8 @@ function ensureStyle() {
 .tmcc-card-t{display:flex;align-items:center;gap:9px;min-height:24px;padding:0 0 9px;font-size:14px;font-weight:600;border-bottom:1px solid var(--divider-color)}
 .tmcc-card-t svg{width:23px;height:23px;flex:none;padding:4px;box-sizing:border-box;border-radius:7px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
 .tmcc-card[hidden]{display:none !important}
-/* 图表卡片：标题与图表间距收紧，详情条隐藏时不留空档 */
-#tmcc-chart-card{gap:9px}
+/* 图表卡片：标题与图表间距收紧，详情条隐藏时不留空档。禁用长按文本选择/放大镜（触摸长按图表的视觉异常根因） */
+#tmcc-chart-card{gap:9px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
 /* 参数项作为定位参照，让图标垂直居中于「标题行 + 正文行」整体 */
 .tmcc-stat{position:relative;display:flex;flex-direction:column;gap:3px}
@@ -235,7 +235,7 @@ function ensureStyle() {
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
-.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:auto;min-height:20px;margin:0 -15px;padding:2px 15px;border-radius:0;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
+.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:100%;min-height:20px;margin:0;padding:2px 6px;border-radius:6px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .tmcc-chart-info.show{visibility:visible}
 /* 图表静态图例：蓝=电量%、绿=功率kW、橙=电池加热 */
 .tmcc-chart-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:4px 0 0;color:var(--secondary-text-color);font-size:11px}
