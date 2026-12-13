@@ -61,11 +61,15 @@
 ```yaml
 type: custom:teslamate-charge-cost-card
 title: 登记充电费用
+name: 充电费用                  # 徽章编辑器里显示的名称
+icon: mdi:flash                 # 可选，任意 HA 图标名，默认 mdi:flash
 limit: 20
 only_zero_cost: true
 entity: sensor.teslamate_cost   # 可选，磁贴副标题显示该实体状态
 subtitle: ""                    # 可选，自定义副标题（优先于 entity）
 ```
+
+图形配置页里"名称 / 标题"会同时写入 `name` 和 `title`，"图标"使用 HA 原生图标选择器（支持搜索和预览）。
 
 ### 作为徽章（badge）显示
 

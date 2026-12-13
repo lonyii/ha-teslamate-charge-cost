@@ -1,13 +1,36 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.27";
+const CARD_JS_VERSION = "1.2.28";
+const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[c]);
+}
+
+// 金额输入只允许数字和一个小数点，最多两位小数；同时拦截负号、指数等非法字符
+function sanitizeAmount(value) {
+  let s = String(value ?? "").replace(/[^\d.]/g, "");
+  const dot = s.indexOf(".");
+  if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "");
+  const parts = s.split(".");
+  if (parts.length > 1) parts[1] = parts[1].slice(0, 2);
+  return parts.join(".");
+}
+
+// 图标：优先用 HA 原生 ha-icon（支持配置任意 mdi 图标），测试页无 HA 时回退内联闪电
+function iconMarkup(name, slotted) {
+  const icon = name || DEFAULT_ICON;
+  if (customElements.get("ha-icon")) {
+    return slotted
+      ? `<ha-icon slot="icon" icon="${esc(icon)}"></ha-icon>`
+      : `<ha-icon icon="${esc(icon)}"></ha-icon>`;
+  }
+  const svg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
+  return slotted ? `<span slot="icon">${svg}</span>` : svg;
 }
 
 function fmtDay(value) {
@@ -44,16 +67,12 @@ function ensureStyle() {
 .tmcc-tile:hover{background:var(--secondary-background-color)}
 .tmcc-tile-ic{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary-color);background:rgba(var(--primary-color-rgb,33,150,243),.12)}
 .tmcc-tile-ic svg{width:22px;height:22px;flex:none}
+.tmcc-tile-ic ha-icon{width:22px;height:22px;--mdc-icon-size:22px;flex:none;display:block}
 .tmcc-tile-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
-/* 徽章(badge)模式：完全沿用 HA 原生 ha-heading-badge 的样式
-   原生规则：transparent 背景 / 无圆角 / 14px 常规字重 / 16px 图标 / 3px 间距 */
-.tmcc-badge{display:inline-flex;align-items:center;gap:3px;padding:0;background:transparent;color:var(--ha-heading-badge-text-color,var(--secondary-text-color,#5e5e5e));font-size:var(--ha-heading-badge-font-size,var(--ha-font-size-m,14px));font-weight:var(--ha-heading-badge-font-weight,400);line-height:var(--ha-heading-badge-line-height,20px);letter-spacing:.1px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:opacity .15s}
-.tmcc-badge:hover{opacity:.78}
-.tmcc-badge-ic{width:16px;height:16px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--icon-color,inherit)}
-.tmcc-badge-ic svg{width:16px;height:16px;flex:none}
-.tmcc-badge-state{font-size:inherit;font-weight:inherit;line-height:inherit}
+/* 徽章模式直接复用 HA 原生 <ha-heading-badge>/<ha-badge> 组件，
+   字体、颜色、间距、垂直对齐全部由当前 HA 主题决定，不在这里写死任何样式。 */
 
 @keyframes tmccFade{from{opacity:0}to{opacity:1}}
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
@@ -188,15 +207,23 @@ function ensureStyleIn(el) {
 }
 
 class TeslaMateChargeCostCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this._rendered = false;
+  }
+
   connectedCallback() {
     ensureStyleIn(this);
-    if (this._config) this._render();
+    if (this._config && !this._rendered) this._render();
   }
 
   setConfig(config) {
     this._config = { ...(config || {}) };
     ensureStyleIn(this);
-    this._render();
+    // HA 每次 config-changed 都会回调 setConfig；已渲染时只同步值，
+    // 不能重建 DOM，否则手机上每输入一个字输入框失焦、键盘收起。
+    if (!this._rendered) this._render();
+    else this._syncValues();
   }
 
   set hass(hass) {
@@ -217,6 +244,7 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
 
   _render() {
     const c = this._config || {};
+    const hasIconPicker = !!customElements.get("ha-icon-picker");
     this.innerHTML = `
       <div class="tmcc-ed">
         <div class="tmcc-ed-hd">
@@ -226,8 +254,15 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         <div class="tmcc-ed-grp">基本</div>
         <div class="tmcc-ed-r">
           <label>名称 / 标题</label>
-          <input class="e-title" type="text" value="${esc(c.title || c.name || "登记充电费用")}">
-          <span class="hint">同时写入 name：徽章编辑器会用它显示友好名称，避免在列表里只看到 custom:teslamate-charge-cost-card</span>
+          <input class="e-title" type="text" value="${esc(c.title !== undefined ? c.title : (c.name !== undefined ? c.name : "登记充电费用"))}">
+          <span class="hint">同时写入 name：徽章编辑器会用它显示友好名称；留空即为无标题（不会被默认值覆盖）</span>
+        </div>
+        <div class="tmcc-ed-r">
+          <label>图标</label>
+          ${hasIconPicker
+            ? `<ha-icon-picker class="e-icon" value="${esc(c.icon || DEFAULT_ICON)}"></ha-icon-picker>`
+            : `<input class="e-icon" type="text" value="${esc(c.icon || DEFAULT_ICON)}" placeholder="${DEFAULT_ICON}">`}
+          <span class="hint">HA 图标名，如 mdi:flash、mdi:ev-station、mdi:battery-charging；留空默认闪电</span>
         </div>
         <div class="tmcc-ed-r">
           <label>最多条数</label>
@@ -264,11 +299,41 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     const sub = this.querySelector(".e-sub");
     const cap = this.querySelector(".e-cap");
     if (title) title.addEventListener("input", (e) => this._emit({ title: e.target.value, name: e.target.value }));
+    const iconEl = this.querySelector(".e-icon");
+    if (hasIconPicker && iconEl) {
+      iconEl.addEventListener("value-changed", (e) => {
+        const v = e.detail && e.detail.value;
+        if (v && v !== (this._config.icon || DEFAULT_ICON)) this._emit({ icon: v });
+      });
+    } else if (iconEl) {
+      iconEl.addEventListener("input", (e) => this._emit({ icon: e.target.value.trim() || DEFAULT_ICON }));
+    }
     if (limit) limit.addEventListener("change", (e) => this._emit({ limit: Number(e.target.value) || 20 }));
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
     if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
     if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
     if (cap) cap.addEventListener("change", (e) => this._emit({ battery_capacity: Number(e.target.value) || 60 }));
+    this._rendered = true;
+  }
+
+  // 只同步值，不重建 DOM：保住输入焦点和手机键盘；正在编辑的框绝不回填
+  _syncValues() {
+    const c = this._config || {};
+    const setVal = (sel, val) => {
+      const el = this.querySelector(sel);
+      if (!el || el.value === val) return;
+      const root = typeof el.getRootNode === "function" ? el.getRootNode() : document;
+      if (root.activeElement === el) return;
+      el.value = val;
+    };
+    setVal(".e-title", c.title !== undefined ? c.title : (c.name !== undefined ? c.name : "登记充电费用"));
+    setVal(".e-icon", c.icon !== undefined ? c.icon : DEFAULT_ICON);
+    setVal(".e-limit", String(Number(c.limit) || 20));
+    setVal(".e-entity", c.entity !== undefined ? c.entity : "");
+    setVal(".e-sub", c.subtitle !== undefined ? c.subtitle : "");
+    setVal(".e-cap", String(Number(c.battery_capacity) || 60));
+    const zero = this.querySelector(".e-zero");
+    if (zero) zero.checked = c.only_zero_cost !== false;
   }
 }
 
@@ -286,7 +351,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "登记充电费用", name: "充电费用", limit: 20, only_zero_cost: true };
+    return { title: "登记充电费用", name: "充电费用", icon: DEFAULT_ICON, limit: 20, only_zero_cost: true };
   }
 
   connectedCallback() {
@@ -318,37 +383,45 @@ class TeslaMateChargeCostCard extends HTMLElement {
     return { rows: 1, columns: 2 };
   }
 
-  _isBadge() {
+  _badgeKind() {
     // 徽章容器（light DOM）：旧版顶栏 <hui-badge>、新版标头 <hui-heading-badge>
-    // 沿父链向上找，兼容中间包装层
+    // 沿父链向上找，兼容中间包装层；返回要复用的 HA 原生组件标签
     let el = this.parentElement;
     let depth = 0;
     while (el && depth < 4) {
       const tag = el.tagName;
-      if (tag === "HUI-BADGE" || tag === "HUI-HEADING-BADGE" ||
-          tag === "HA-HEADING-BADGE" || tag === "HA-BADGE") return true;
-      if (el.classList && (el.classList.contains("badge") || el.classList.contains("heading-badge"))) return true;
+      if (tag === "HUI-HEADING-BADGE" || tag === "HA-HEADING-BADGE") return "heading";
+      if (tag === "HUI-BADGE" || tag === "HA-BADGE") return "classic";
+      if (el.classList && el.classList.contains("heading-badge")) return "heading";
+      if (el.classList && el.classList.contains("badge")) return "classic";
       el = el.parentElement;
       depth++;
     }
-    return false;
+    return null;
+  }
+
+  _isBadge() {
+    return !!this._badgeKind();
   }
 
   render() {
     if (!this.isConnected) return;
     this._rendered = true;
     const label = this._config.title || this._config.name || "登记充电费用";
-    if (this._isBadge()) {
+    const badgeKind = this._badgeKind();
+    if (badgeKind) {
+      // 直接用 HA 原生徽章组件渲染：不写死任何样式，垂直对齐/字号/颜色随主题自动
+      const nativeTag = badgeKind === "heading" ? "ha-heading-badge" : "ha-badge";
       this.innerHTML = `
-        <div class="tmcc-badge" role="button" tabindex="0" title="${esc(label)}">
-          <span class="tmcc-badge-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+        <${nativeTag} class="tmcc-native-badge" title="${esc(label)}">
+          ${iconMarkup(this._config.icon, true)}
           <span class="tmcc-badge-state"></span>
-        </div>`;
+        </${nativeTag}>`;
     } else {
       this.innerHTML = `
         <div class="tmcc-tile" role="button" tabindex="0">
           <div class="tmcc-tile-ic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            ${iconMarkup(this._config.icon, false)}
           </div>
           <div class="tmcc-tile-bd">
             <div class="tmcc-tile-name">${esc(label)}</div>
@@ -356,7 +429,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           </div>
         </div>`;
     }
-    const clickable = this.querySelector(".tmcc-tile, .tmcc-badge");
+    const clickable = this.querySelector(".tmcc-tile, .tmcc-native-badge");
     if (clickable) {
       clickable.addEventListener("click", () => this.open());
       clickable.addEventListener("keydown", (e) => {
@@ -471,7 +544,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
             <div class="tmcc-fld">
               <label class="tmcc-price-lab">总金额</label>
               <div class="tmcc-inrow">
-                <input class="tmcc-in" type="number" min="0" step="0.01" value="0">
+                <input class="tmcc-in" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" autocomplete="off" value="0" aria-label="金额">
                 <span class="tmcc-unit">元</span>
               </div>
               <div class="tmcc-hint tmcc-preview"><span>预计写入</span><span class="tmcc-sum-v">¥0.00</span></div>
@@ -686,7 +759,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
       statsEl.innerHTML = stats.join("");
     };
 
-    input.addEventListener("input", update);
+    // 输入即过滤：只保留数字和一个小数点，最多两位小数；手机 inputmode=decimal 直接弹数字键盘
+    input.addEventListener("input", () => {
+      const clean = sanitizeAmount(input.value);
+      if (input.value !== clean) input.value = clean;
+      update();
+    });
+    input.addEventListener("blur", () => {
+      if (!input.value) input.value = "0";
+      update();
+    });
     // 切换方式：以该记录已有费用为基准反推单价，金额不跳变
     overlay.querySelectorAll(".tmcc-seg-b").forEach((btn) => {
       btn.addEventListener("click", () => {
