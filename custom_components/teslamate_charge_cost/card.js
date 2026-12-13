@@ -1,6 +1,8 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
+const CARD_JS_VERSION = "1.2.21";
+console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -83,6 +85,9 @@ function ensureStyle() {
 .tmcc-rec{position:relative;background:var(--card-background-color,#fff);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
 .tmcc-rec-hd{cursor:pointer}
 .tmcc-rec-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--secondary-text-color)}
+.tmcc-rec-close{display:none;margin-left:8px;padding:2px 7px;border-radius:6px;background:rgba(128,128,128,.18);color:var(--secondary-text-color);font-size:11px;line-height:1.4;cursor:pointer}
+.tmcc-rec.open .tmcc-rec-close{display:inline-block}
+.tmcc-rec-close:hover,.tmcc-rec-close:focus{color:var(--primary-text-color);background:rgba(128,128,128,.28);outline:none}
 .tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
 .tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
 .tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
@@ -345,6 +350,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     ensureStyle();
     const overlay = document.createElement("div");
     overlay.className = "tmcc-overlay";
+    overlay.dataset.version = CARD_JS_VERSION;
     overlay.innerHTML = `
       <div class="tmcc-panel">
         <div class="tmcc-hd">
@@ -357,6 +363,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
               <span>充电记录</span>
               <span class="tmcc-rec-count"></span>
+              <span class="tmcc-rec-close" role="button" tabindex="0" title="收起记录列表">收起</span>
             </div>
             <div class="tmcc-rec-cur" role="button" tabindex="0">
               <span class="tmcc-rec-id"></span>
@@ -492,6 +499,17 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     bindToggle(recCur);
     bindToggle(overlay.querySelector(".tmcc-rec-hd"));
+    // 明确的「收起」按钮：不依赖 click 冒泡，任何情况下都能关掉列表
+    const recClose = overlay.querySelector(".tmcc-rec-close");
+    const closeFromButton = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      closeRec();
+    };
+    recClose.addEventListener("click", closeFromButton);
+    recClose.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); closeRec(); }
+    });
 
     // 点击/触摸选择器以外区域立即折叠（移动端 click 可能被手势吞掉，故同时监听按下事件）
     const collapseOnOutside = (e) => {
