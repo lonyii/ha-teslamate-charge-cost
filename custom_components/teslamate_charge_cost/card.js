@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.9";
+const CARD_JS_VERSION = "2.1.0";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1156,11 +1156,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
     // 高德：用 features 隐藏 POI/建筑/文字标注（信息最少），不设自定义 mapStyle 以免与 features 冲突。
-    // 夜间靠容器滤镜兜底（不依赖高德夜间样式授权）。
-    const amapStyle = () => "amap://styles/normal";
-    // 高德 2.0 隐藏信息的关键（查官方文档"隐藏文字标注"示例确认）：
-    //   ① 文字标注（小区名/道路名/POI名）用构造参数 showLabel:false 关闭 —— 这是截图里 POI 文字的来源
-    //   ② 兴趣点图标用 setFeatures 隐藏 point，保留 bg/road/building
+    // 高德 2.0 显示控制（查官方文档确认）：
+    //   ① 文字标注（小区名/道路名/POI名）用构造参数 showLabel:false 关闭
+    //   ② 要素用 setFeatures 控制：保留 bg(区域面)+road(道路)+building(建筑)，隐藏 point(兴趣点)
+    //   ③ 不设 mapStyle —— mapStyle 与 setFeatures 会互相冲突导致要素设置失效（道路消失）
+    //   夜间用容器 CSS 滤镜兜底，不依赖高德夜间样式
     const applyAmapFeatures = (map) => {
       if (!map || typeof map.setFeatures !== "function") return;
       const apply = () => { try { map.setFeatures(["bg", "road", "building"]); } catch (e) { /* ignore */ } };
@@ -1224,7 +1224,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
           if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
           thumbMap = new window.AMap.Map(mapThumb, {
             center: [coord[1], coord[0]], zoom: 15,
-            mapStyle: amapStyle(dark),
             showLabel: false,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
@@ -1300,7 +1299,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
           if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
           dlg._map = new window.AMap.Map(body, {
             center: [coord[1], coord[0]], zoom: 16,
-            mapStyle: amapStyle(dark),
             showLabel: false,
           });
           applyAmapFeatures(dlg._map);
