@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.0";
+const CARD_JS_VERSION = "2.1.1";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -192,7 +192,9 @@ function ensureStyle() {
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
 /* 徽章模式直接复用 HA 原生 <ha-heading-badge>/<ha-badge> 组件，
-   字体、颜色、间距、垂直对齐全部由当前 HA 主题决定，不在这里写死任何样式。 */
+   字体、颜色、间距、垂直对齐全部由当前 HA 主题决定，不在这里写死任何样式。
+   徽章可点击，鼠标悬停显示手形。 */
+.tmcc-native-badge{cursor:pointer}
 
 @keyframes tmccFade{from{opacity:0}to{opacity:1}}
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
