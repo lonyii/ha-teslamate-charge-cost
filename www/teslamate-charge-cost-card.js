@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.2";
+const CARD_JS_VERSION = "2.2.3";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -294,14 +294,15 @@ function ensureStyle() {
 .tmcc-rec{position:relative;z-index:5;flex:none;margin:0;padding:10px 14px;background:var(--primary-background-color,#f2f3f5);display:flex;flex-direction:column;gap:9px;box-sizing:border-box;transition:box-shadow .18s ease,border-color .18s ease;border-bottom:1px solid transparent}
 .tmcc-rec.scrolled{border-bottom-color:var(--divider-color);box-shadow:0 6px 12px -4px rgba(0,0,0,.28)}
 .tmcc-rec-hd{cursor:pointer}
-.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
+.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
 .tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
 .tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
 .tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
 .tmcc-rec-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tmcc-rec-t{font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-rec-s{font-size:11px;color:var(--secondary-text-color);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tmcc-rec-cur .tmcc-rec-s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* 选择框高度固定，地址过长单行省略号（不换行，避免撑高） */
+.tmcc-rec-cur .tmcc-rec-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .tmcc-rec-arrow{flex:none;width:16px;height:16px;color:var(--secondary-text-color);transition:transform .2s}
 .tmcc-rec.open .tmcc-rec-arrow{transform:rotate(180deg)}
 /* 悬浮下拉面板：脱离文档流，覆盖下方卡片 */
