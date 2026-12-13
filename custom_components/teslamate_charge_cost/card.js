@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.41";
+const CARD_JS_VERSION = "1.2.42";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -115,20 +115,15 @@ function ensureStyle() {
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
 .tmcc-bar{height:1px;background:var(--divider-color);margin:0}
-/* 图表：电池电量+功率双折线，电池加热以半透明橙线画在 0 刻度；右侧功率坐标轴；长按显示数值 */
+/* 图表：电池电量+功率双折线，电池加热以半透明橙线画在 0 刻度；悬浮/长按更新顶部详情条 */
 .tmcc-chart{display:flex;flex-direction:column}
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
-.tmcc-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--secondary-text-color);margin-top:6px}
-.tmcc-chart-legend span{display:inline-flex;align-items:center;gap:5px}
-.tmcc-chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-/* 长按数值浮层 */
-.tmcc-chart-tip{position:absolute;z-index:4;top:4px;min-width:118px;padding:7px 9px;border-radius:9px;background:rgba(28,28,28,.94);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.32);font-size:11px;line-height:1.6;pointer-events:none;white-space:nowrap;transform:translateX(-50%);transition:left .05s linear}
-.tmcc-chart-tip[hidden]{display:none}
-.tmcc-chart-tip b{font-weight:600}
-.tmcc-chart-tip .tmcc-tip-t{font-size:10px;opacity:.75;margin-bottom:3px}
-.tmcc-chart-tip .tmcc-tip-r{display:flex;justify-content:space-between;gap:12px}
-.tmcc-chart-tip .tmcc-tip-r i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+/* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
+.tmcc-chart-info{display:flex;align-items:center;gap:12px;min-height:36px;padding:7px 12px;border-radius:10px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden}
+.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmcc-chart-info-i{display:inline-flex;align-items:center;gap:6px;color:var(--primary-text-color);font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tmcc-chart-info-i i{width:9px;height:9px;border-radius:50%;flex:none}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：固定在弹窗顶部，不随下方内容滚动 */
@@ -587,6 +582,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><polyline points="7 15 12 9 17 12 21 6"/></svg>
               <span>图表</span>
             </div>
+            <div class="tmcc-chart-info" id="tmcc-chart-info"></div>
             <div class="tmcc-chart" id="tmcc-chart"></div>
           </div>
         </div>
@@ -786,6 +782,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const techCard = overlay.querySelector("#tmcc-tech-card");
     const chartEl = overlay.querySelector("#tmcc-chart");
     const chartCard = overlay.querySelector("#tmcc-chart-card");
+    const chartInfoEl = overlay.querySelector("#tmcc-chart-info");
     let mode = "total";
     const detailCache = new Map();
     let detailSeq = 0;
@@ -925,8 +922,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const renderChart = (d) => {
       const series = Array.isArray(d && d.series) ? d.series : [];
       const pts = series.filter((p) => p && p.date && (p.soc != null || p.power != null));
-      if (pts.length < 2) { chartCard.hidden = true; chartEl.innerHTML = ""; return; }
-      const W = 300, H = 128, padL = 26, padR = 30, padT = 10, padB = 18;
+      if (pts.length < 2) { chartCard.hidden = true; chartEl.innerHTML = ""; chartInfoEl.innerHTML = ""; return; }
+      const W = 300, H = 128, padL = 26, padR = 8, padT = 10, padB = 18;
       const pw = W - padL - padR, ph = H - padT - padB;
       const t0 = Date.parse(pts[0].date);
       const t1 = Date.parse(pts[pts.length - 1].date);
@@ -943,13 +940,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
         .map((p, i) => (p[key] == null ? null : `${xOf(p, i).toFixed(1)},${yFn(p[key]).toFixed(1)}`))
         .filter(Boolean).join(" ");
 
-      // 网格 + 左轴(SOC %) + 右轴(功率 kW)
+      // 网格 + 左轴(SOC %)；右侧功率坐标轴已移除
       let grid = "";
       [0, 25, 50, 75, 100].forEach((v) => {
         const y = yOf(v).toFixed(1);
         grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/>`;
         grid += `<text x="${padL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#4a90d9" fill-opacity=".7">${v}</text>`;
-        grid += `<text x="${W - padR + 5}" y="${(+y + 3).toFixed(1)}" text-anchor="start" font-size="8" fill="#57c08a" fill-opacity=".7">${Math.round(pMax * v / 100)}</text>`;
       });
       // X 轴时间：首 / 中 / 尾（首尾贴近边缘时改对齐，避免被裁切）
       const marks = [pts[0], pts[Math.floor(n / 2)], pts[n - 1]];
@@ -986,15 +982,25 @@ class TeslaMateChargeCostCard extends HTMLElement {
         + (socLine ? `<polyline points="${socLine}" fill="none" stroke="#4a90d9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : "")
         + `<g class="tmcc-cross" style="display:none"><line class="tmcc-cross-v" y1="${padT}" y2="${(padT + ph).toFixed(1)}" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="3 2"/><circle class="tmcc-cross-soc" r="3.2" fill="#4a90d9" stroke="#fff" stroke-width="1"/><circle class="tmcc-cross-pow" r="3.2" fill="#57c08a" stroke="#fff" stroke-width="1"/></g>`
         + `</svg>`
-        + `<div class="tmcc-chart-tip" hidden></div>`
-        + `</div>`
-        + `<div class="tmcc-chart-legend"><span><i style="background:#4a90d9"></i>电池电量</span><span><i style="background:#57c08a"></i>充电功率</span><span><i style="background:#e8913c"></i>电池加热</span></div>`;
+        + `</div>`;
       chartCard.hidden = false;
 
-      // 长按 / 滑动：按 X 定位最近采样点，显示数值浮层 + 十字光标
+      // 详情条：默认显示最后一个采样点（当前/latest），悬浮或长按切换为对应采样点
+      const showInfo = (p) => {
+        if (!p) { chartInfoEl.innerHTML = ""; return; }
+        const socTxt = p.soc != null ? `${Number(p.soc).toFixed(0)}%` : "—";
+        const powTxt = p.power != null ? `${Number(p.power).toFixed(0)} kW` : "—";
+        const heatTxt = p.heat === 1 ? "开" : "关";
+        chartInfoEl.innerHTML = `<span class="tmcc-chart-info-t">${esc(fmtTime(p.date))}</span>`
+          + `<span class="tmcc-chart-info-i"><i style="background:#4a90d9"></i>${socTxt}</span>`
+          + `<span class="tmcc-chart-info-i"><i style="background:#57c08a"></i>${powTxt}</span>`
+          + `<span class="tmcc-chart-info-i"><i style="background:#e8913c"></i>${heatTxt}</span>`;
+      };
+      showInfo(pts[n - 1]);
+
+      // 悬浮 / 长按 / 滑动：按 X 定位最近采样点，更新详情条 + 十字光标
       const plot = chartEl.querySelector(".tmcc-chart-plot");
       const svgEl = plot.querySelector("svg");
-      const tip = plot.querySelector(".tmcc-chart-tip");
       const cross = plot.querySelector(".tmcc-cross");
       const crossV = cross.querySelector(".tmcc-cross-v");
       const crossSoc = cross.querySelector(".tmcc-cross-soc");
@@ -1022,23 +1028,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
         else crossSoc.style.display = "none";
         if (p.power != null) { crossPow.style.display = ""; crossPow.setAttribute("cx", vx); crossPow.setAttribute("cy", yPow(p.power).toFixed(1)); }
         else crossPow.style.display = "none";
-        const socTxt = p.soc != null ? `${Number(p.soc).toFixed(0)}%` : "—";
-        const powTxt = p.power != null ? `${Number(p.power).toFixed(0)} kW` : "—";
-        const heatTxt = p.heat === 1 ? "开启" : "关闭";
-        tip.innerHTML = `<div class="tmcc-tip-t">${esc(fmtDay(p.date))} ${esc(fmtTime(p.date))}</div>`
-          + `<div class="tmcc-tip-r"><span><i style="background:#4a90d9"></i>电池电量</span><b>${socTxt}</b></div>`
-          + `<div class="tmcc-tip-r"><span><i style="background:#57c08a"></i>充电功率</span><b>${powTxt}</b></div>`
-          + `<div class="tmcc-tip-r"><span><i style="background:#e8913c"></i>电池加热</span><b>${heatTxt}</b></div>`;
-        tip.hidden = false;
-        const tw = tip.offsetWidth || 120;
-        const left = Math.max(tw / 2 + 2, Math.min(rect.width - tw / 2 - 2, fx * rect.width));
-        tip.style.left = left + "px";
+        showInfo(p);
       };
       const hideTip = () => {
         active = false;
         if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
         cross.style.display = "none";
-        tip.hidden = true;
       };
       const pointX = (e) => (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX);
       // 鼠标：悬浮即显示详情；触摸：长按 260ms 激活后跟手（避免滑动列表时误触）
