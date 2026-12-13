@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.9";
+const CARD_JS_VERSION = "2.2.0";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -305,7 +305,7 @@ function ensureStyle() {
 .tmcc-rec-arrow{flex:none;width:16px;height:16px;color:var(--secondary-text-color);transition:transform .2s}
 .tmcc-rec.open .tmcc-rec-arrow{transform:rotate(180deg)}
 /* 悬浮下拉面板：脱离文档流，覆盖下方卡片 */
-.tmcc-rec-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(300px,42vh);overflow-y:auto;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color,#fff);padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);scrollbar-width:none;animation:tmccPop .16s ease-out}
+.tmcc-rec-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(600px,80vh);overflow-y:auto;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color,#fff);padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);scrollbar-width:none;animation:tmccPop .16s ease-out}
 .tmcc-rec-list[hidden]{display:none}
 .tmcc-rec-list::-webkit-scrollbar{width:0;height:0}
 .tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px;cursor:pointer;transition:background .12s}
