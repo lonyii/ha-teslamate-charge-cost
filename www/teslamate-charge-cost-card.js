@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.5";
+const CARD_JS_VERSION = "2.2.6";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -979,12 +979,24 @@ class TeslaMateChargeCostCard extends HTMLElement {
     bindToggle(recCur);
 
     // 点击/触摸选择器以外区域立即折叠（移动端 click 可能被手势吞掉，故同时监听按下事件）
+    const recMask = overlay.querySelector(".tmcc-rec-mask");
     const collapseOnOutside = (e) => {
-      if (!recList.hidden && !rec.contains(e.target)) closeRec();
+      if (recList.hidden) return;
+      // 遮罩点击不在 pointerdown 阶段折叠：否则遮罩立即隐藏，同一手势后续的 click 会穿透误触后面的卡片
+      if (e.target === recMask) return;
+      if (!rec.contains(e.target)) closeRec();
     };
     overlay.addEventListener("pointerdown", collapseOnOutside, true);
     overlay.addEventListener("touchstart", collapseOnOutside, true);
     overlay.addEventListener("mousedown", collapseOnOutside, true);
+    // 遮罩上的点击/触摸：阻止冒泡，只收起下拉，绝不穿透到后面的元素
+    const onMaskTap = (e) => {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      closeRec();
+    };
+    recMask.addEventListener("click", onMaskTap);
+    recMask.addEventListener("touchend", onMaskTap, { passive: false });
     // 滚动弹窗内容时自动折叠；滚动记录列表本身时保持展开，方便继续选择
     const bd = overlay.querySelector(".tmcc-bd");
     bd.addEventListener("scroll", () => {
