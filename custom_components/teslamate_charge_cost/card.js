@@ -59,6 +59,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   connectedCallback() {
     this.render();
+    this._status(this._hass ? "就绪" : "等待 Home Assistant");
   }
 
   setConfig(config) {
@@ -69,6 +70,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this.render();
+    this._status(hass ? "就绪" : "等待 Home Assistant");
+  }
+
+  _status(text) {
+    const el = this.querySelector(".tmcc-status");
+    if (el) el.textContent = text;
   }
 
   getCardSize() {
@@ -85,18 +92,21 @@ class TeslaMateChargeCostCard extends HTMLElement {
           background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color,#fff);
           font:inherit;font-size:14px;text-align:left}
         .tmcc-dot{width:9px;height:9px;border-radius:50%;background:var(--state-active-color,#4caf50);flex:none}
+        .tmcc-status{font-size:12px;opacity:.65;margin-top:6px}
       </style>
       <button class="tmcc-btn" type="button">
         <span class="tmcc-dot"></span><span>${esc(label)}</span>
-      </button>`;
+      </button>
+      <div class="tmcc-status"></div>`;
     this.querySelector("button").addEventListener("click", () => this.open());
   }
 
   async open() {
     if (!this._hass) {
-      console.warn("TeslaMate charge cost card: Home Assistant is not ready in editor preview");
+      this._status("等待 Home Assistant");
       return;
     }
+    this._status("读取中…");
     let charges = [];
     try {
       const result = await this._hass.callWS({
@@ -106,13 +116,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
       });
       charges = result.charges || [];
     } catch (err) {
-      alert("读取充电记录失败：" + (err.message || err));
+      const message = err && err.message ? err.message : String(err);
+      this._status("读取失败：" + message);
+      console.error("TeslaMate charge cost card: callWS failed", err);
       return;
     }
     if (!charges.length) {
-      alert("没有符合条件的充电记录");
+      this._status("没有符合条件的充电记录");
       return;
     }
+    this._status("就绪");
     this.showDialog(charges);
   }
 
