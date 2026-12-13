@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.3";
+const CARD_JS_VERSION = "2.0.4";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -249,10 +249,10 @@ function ensureStyle() {
   .tmcc-map-card{border-radius:12px}
   .tmcc-map-thumb,.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{border-radius:12px}
 }
-/* 高德夜间兜底：对整个高德容器做滤镜强制变暗（作用于容器本身，无论内部 canvas/瓦片如何渲染都生效）。
-   车标 marker 用反向滤镜还原颜色，保证图标仍是蓝色。 */
-.tmcc-amap-night .amap-container{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.95) saturate(.85)}
-.tmcc-amap-night .tmcc-car-marker{filter:invert(1) hue-rotate(180deg)}
+/* 高德夜间兜底：滤镜直接作用在我自己的地图容器元素上（不用猜高德内部类名），100% 生效。
+   车标 marker 用反向滤镜还原，保证图标仍是蓝色。 */
+#tmcc-map-thumb.tmcc-amap-night,#tmcc-map-full-body.tmcc-amap-night{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.95) saturate(.85)}
+#tmcc-map-thumb.tmcc-amap-night .tmcc-car-marker,#tmcc-map-full-body.tmcc-amap-night .tmcc-car-marker{filter:invert(1) hue-rotate(180deg)}
 /* 车辆定位标记：车图标 + 下方指示细线 + 地点小字（参照 TeslaMate app）
    容器宽高=图标尺寸(32)，锚点设在细线末端的小圆点处（距容器顶 48px） */
 .tmcc-car-marker{position:relative;width:32px;height:32px;overflow:visible}
@@ -1157,8 +1157,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const cartoKey = this._config.carto_key || "";
     // 高德：用 features 隐藏 POI/建筑/文字标注（信息最少），不设自定义 mapStyle 以免与 features 冲突。
     // 夜间完全靠 CSS 滤镜兜底变暗（不依赖高德夜间样式授权）。
-    const AMAP_FEATURES = ["bg", "road", "water", "green"];
-    const amapStyle = () => "amap://styles/normal";
+    // 用高德官方极简样式 whitesmoke：POI/标注天然最少。夜间靠容器滤镜，不用夜间样式（避免授权/冲突问题）。
+    const amapStyle = () => "amap://styles/whitesmoke";
 
     // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
     // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
@@ -1217,7 +1217,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
           thumbMap = new window.AMap.Map(mapThumb, {
             center: [coord[1], coord[0]], zoom: 15,
             mapStyle: amapStyle(dark),
-            features: AMAP_FEATURES,
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
           // 夜间兜底：给容器加滤镜 class（高德 mapStyle 因 Key 授权差异可能不生效）
@@ -1292,7 +1291,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
           dlg._map = new window.AMap.Map(body, {
             center: [coord[1], coord[0]], zoom: 16,
             mapStyle: amapStyle(dark),
-            features: AMAP_FEATURES,
           });
           if (dark) body.classList.add("tmcc-amap-night"); else body.classList.remove("tmcc-amap-night");
           new window.AMap.Marker({
