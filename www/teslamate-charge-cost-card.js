@@ -112,6 +112,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._dialog = null;
+    this._clicks = 0;
+    this._rendered = false;
   }
 
   static getConfigElement() {
@@ -135,8 +137,8 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    this.render();
-    if (!this._dialog) this._status(hass ? "就绪 · 点击登记费用" : "等待 Home Assistant");
+    if (!this._rendered) this.render();
+    if (this.isConnected && !this._dialog) this._status(hass ? "就绪 · 点击登记费用" : "等待 Home Assistant");
   }
 
   _status(text) {
@@ -150,6 +152,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   render() {
     if (!this.isConnected) return;
+    this._rendered = true;
     const label = this._config.title || "登记充电费用";
     this.innerHTML = `
       <button class="tmcc-btn" type="button">
@@ -161,11 +164,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   async open() {
+    const clickTag = `#${++this._clicks} `;
     if (!this._hass) {
-      this._status("等待 Home Assistant");
+      this._status(clickTag + "等待 Home Assistant");
       return;
     }
-    this._status("读取中…");
+    this._status(clickTag + "读取中…");
     let charges = [];
     try {
       const resp = await this._hass.callWS({
@@ -176,21 +180,21 @@ class TeslaMateChargeCostCard extends HTMLElement {
       charges = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
     } catch (err) {
       const message = err && err.message ? err.message : String(err);
-      this._status("读取失败：" + message);
+      this._status(clickTag + "读取失败：" + message);
       console.error("TeslaMate charge cost card: callWS failed", err);
       return;
     }
     if (!Array.isArray(charges) || !charges.length) {
-      this._status("没有符合条件的充电记录");
+      this._status(clickTag + "没有符合条件的充电记录");
       return;
     }
-    this._status(`读取到 ${charges.length} 条 · 正在打开弹窗`);
+    this._status(clickTag + `读取到 ${charges.length} 条 · 正在打开弹窗`);
     try {
       this.showDialog(charges);
-      this._status(`弹窗已打开 · ${charges.length} 条`);
+      this._status(clickTag + `弹窗已打开 · ${charges.length} 条`);
     } catch (err) {
       const message = err && err.message ? err.message : String(err);
-      this._status("弹窗失败：" + message);
+      this._status(clickTag + "弹窗失败：" + message);
       console.error("TeslaMate charge cost card: showDialog failed", err);
     }
   }

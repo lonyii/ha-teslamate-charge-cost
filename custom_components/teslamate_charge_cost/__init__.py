@@ -25,7 +25,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "1.2.3"
+CARD_VERSION = "1.2.4"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -110,8 +110,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             vol.Optional("config_entry_id"): str,
         }
     )
-    async def websocket_list_charges(hass, connection, msg):
-        await _handle_list_charges(hass, connection, msg)
+    def websocket_list_charges(hass, connection, msg):
+        hass.async_create_task(_handle_list_charges(hass, connection, msg))
 
     websocket_api.async_register_command(hass, websocket_list_charges)
     return True
