@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TeslaMate 充电费用卡片 - 测试页面</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6}
+    :root{
+      --card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#757575;
+      --divider-color:#e0e0e0;--primary-color:#03a9f4;--primary-color-rgb:3,169,244;
+      --secondary-background-color:#f5f5f5;
+    }
+    body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;color:var(--primary-text-color)}
     code{background:#eee;padding:2px 5px;border-radius:4px}
-    .demo{border:1px solid #ddd;border-radius:12px;padding:16px;margin-top:24px}
+    .demo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:24px}
+    .tile-wrap{border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color);overflow:hidden}
   </style>
 </head>
 <body>
@@ -16,7 +22,7 @@
   <p>界面对应 YAML：</p>
   <pre><code>type: custom:teslamate-charge-cost-card
 title: 登记充电费用</code></pre>
-  <div class="demo" id="demo"></div>
+  <div class="demo-grid" id="demo"></div>
 
   <script src="../www/teslamate-charge-cost-card.js"></script>
   <script>
@@ -48,6 +54,10 @@ title: 登记充电费用</code></pre>
     ];
 
     const hass = {
+      states: {
+        "sensor.teslamate_cost": { state: "47.65", attributes: { unit_of_measurement: "¥" } },
+        "sensor.teslamate_pending": { state: "2", attributes: { unit_of_measurement: "条待登记" } }
+      },
       callWS: async (msg) => {
         console.log("callWS", msg);
         return { charges: mockCharges };
@@ -58,10 +68,20 @@ title: 登记充电费用</code></pre>
       }
     };
 
-    const card = document.createElement("teslamate-charge-cost-card");
-    card.setConfig({ title: "登记充电费用" });
-    card.hass = hass;
-    document.getElementById("demo").appendChild(card);
+    const demo = document.getElementById("demo");
+    function addCard(config) {
+      const wrap = document.createElement("div");
+      wrap.className = "tile-wrap";
+      const card = document.createElement("teslamate-charge-cost-card");
+      card.setConfig(config);
+      card.hass = hass;
+      wrap.appendChild(card);
+      demo.appendChild(wrap);
+    }
+    // 三种磁贴：默认 / 状态实体 / 自定义副标题
+    addCard({ title: "登记充电费用" });
+    addCard({ title: "待登记费用", entity: "sensor.teslamate_cost" });
+    addCard({ title: "充电费用", entity: "sensor.teslamate_pending", subtitle: "" });
   </script>
 </body>
 </html>

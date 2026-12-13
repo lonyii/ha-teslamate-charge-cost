@@ -20,11 +20,13 @@ function ensureStyle() {
   const style = document.createElement("style");
   style.id = STYLE_ID;
   style.textContent = `
-.tmcc-launch{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}
-.tmcc-launch:hover{background:var(--secondary-background-color);border-color:var(--primary-color)}
-.tmcc-launch-ic{width:20px;height:20px;flex:none;color:var(--primary-color)}
-.tmcc-launch-tx{flex:1;font-weight:500}
-.tmcc-launch-ar{color:var(--secondary-text-color);font-size:20px;line-height:1}
+.tmcc-tile{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 16px;box-sizing:border-box;border-radius:12px;background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer;transition:background .15s}
+.tmcc-tile:hover{background:var(--secondary-background-color)}
+.tmcc-tile-ic{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary-color);background:rgba(var(--primary-color-rgb,33,150,243),.12)}
+.tmcc-tile-ic svg{width:22px;height:22px;flex:none}
+.tmcc-tile-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
 
 .tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit}
 .tmcc-panel{width:min(480px,100%);max-height:90vh;overflow:auto;background:var(--card-background-color);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box}
@@ -106,13 +108,25 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
           <label>仅零费用</label>
           <input class="e-zero" type="checkbox" ${c.only_zero_cost !== false ? "checked" : ""}>
         </div>
+        <div class="tmcc-ed-r">
+          <label>状态实体</label>
+          <input class="e-entity" type="text" value="${esc(c.entity || "")}" placeholder="可选，如 sensor.xxx">
+        </div>
+        <div class="tmcc-ed-r">
+          <label>副标题</label>
+          <input class="e-sub" type="text" value="${esc(c.subtitle || "")}" placeholder="可选，默认显示状态实体值">
+        </div>
       </div>`;
     const title = this.querySelector(".e-title");
     const limit = this.querySelector(".e-limit");
     const zero = this.querySelector(".e-zero");
+    const entity = this.querySelector(".e-entity");
+    const sub = this.querySelector(".e-sub");
     if (title) title.addEventListener("input", (e) => this._emit({ title: e.target.value }));
     if (limit) limit.addEventListener("change", (e) => this._emit({ limit: Number(e.target.value) || 20 }));
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
+    if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
+    if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
   }
 }
 
@@ -145,11 +159,19 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._rendered) this.render();
+    if (!this._rendered) {
+      this.render();
+    } else {
+      this._updateState();
+    }
   }
 
   getCardSize() {
     return 1;
+  }
+
+  gridOptions() {
+    return { rows: 1, columns: 2 };
   }
 
   render() {
@@ -157,13 +179,41 @@ class TeslaMateChargeCostCard extends HTMLElement {
     this._rendered = true;
     const label = this._config.title || "登记充电费用";
     this.innerHTML = `
-      <button class="tmcc-launch" type="button">
-        <svg class="tmcc-launch-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        <span class="tmcc-launch-tx">${esc(label)}</span>
-        <span class="tmcc-launch-ar">›</span>
-      </button>`;
-    const btn = this.querySelector(".tmcc-launch");
-    if (btn) btn.addEventListener("click", () => this.open());
+      <div class="tmcc-tile" role="button" tabindex="0">
+        <div class="tmcc-tile-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+        <div class="tmcc-tile-bd">
+          <div class="tmcc-tile-name">${esc(label)}</div>
+          <div class="tmcc-tile-state"></div>
+        </div>
+      </div>`;
+    const tile = this.querySelector(".tmcc-tile");
+    if (tile) {
+      tile.addEventListener("click", () => this.open());
+      tile.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(); }
+      });
+    }
+    this._updateState();
+  }
+
+  _updateState() {
+    const el = this.querySelector(".tmcc-tile-state");
+    if (!el) return;
+    if (this._config.subtitle) {
+      el.textContent = this._config.subtitle;
+      return;
+    }
+    const entityId = this._config.entity;
+    if (entityId && this._hass && this._hass.states && this._hass.states[entityId]) {
+      const st = this._hass.states[entityId];
+      const unit = st.attributes && st.attributes.unit_of_measurement
+        ? " " + st.attributes.unit_of_measurement : "";
+      el.textContent = st.state + unit;
+    } else {
+      el.textContent = "点击登记充电费用";
+    }
   }
 
   async open() {

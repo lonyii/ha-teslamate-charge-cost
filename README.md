@@ -38,9 +38,15 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.5`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.6`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
-卡片支持 Home Assistant 图形化配置界面：添加卡片时会显示「标题」「最多显示条数」「只显示零费用记录」三个表单项，不需要手写 YAML。
+卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
+
+- **标题**：磁贴显示的名称
+- **最多显示条数**：弹窗记录列表上限（默认 20）
+- **仅零费用**：只列出费用为 0 的记录（默认开）
+- **状态实体**（选填）：如 `sensor.xxx`，磁贴副标题显示该实体的状态与单位
+- **副标题**（选填）：自定义副标题文字，优先于状态实体
 
 如果你的 HA 使用 YAML 模式管理 Lovelace 资源，自动注册会跳过，请手动在 `configuration.yaml` 的 `lovelace.resources` 里添加：
 
@@ -56,6 +62,8 @@ type: custom:teslamate-charge-cost-card
 title: 登记充电费用
 limit: 20
 only_zero_cost: true
+entity: sensor.teslamate_cost   # 可选，磁贴副标题显示该实体状态
+subtitle: ""                    # 可选，自定义副标题（优先于 entity）
 ```
 
 如果用 HACS 安装前端资源，也可以在 HACS 的 Lovelace 插件中添加本仓库的 `www` 目录。
