@@ -210,7 +210,9 @@ class TeslaMateClient:
                     powers.append(pval)
                 except (TypeError, ValueError):
                     pass
-            if (item.get("battery_info") or {}).get("battery_heater_on"):
+            # TeslaMate app 用 battery_heater 表示电池加热状态；
+            # battery_heater_on 在该车型几乎恒为 false，不能用来判定
+            if (item.get("battery_info") or {}).get("battery_heater"):
                 heated = True
 
             def _num(value):
@@ -224,7 +226,7 @@ class TeslaMateClient:
                     "date": item.get("date"),
                     "soc": _num(item.get("battery_level")),
                     "power": pval,
-                    "heat": 1 if (item.get("battery_info") or {}).get("battery_heater_on") else 0,
+                    "heat": 1 if (item.get("battery_info") or {}).get("battery_heater") else 0,
                     "temp": _num(item.get("outside_temp")),
                 }
             )

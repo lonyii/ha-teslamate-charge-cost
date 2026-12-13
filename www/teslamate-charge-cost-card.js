@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.36";
+const CARD_JS_VERSION = "1.2.37";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -95,9 +95,9 @@ function ensureStyle() {
 .tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px}
 .tmcc-hd-t{flex:1;font-size:16px;font-weight:600}
 .tmcc-x{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:18px;line-height:1}
-.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:10px 12px 12px;display:flex;flex-direction:column;gap:11px;touch-action:pan-y;overscroll-behavior:contain}
+.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:12px 12px 14px;display:flex;flex-direction:column;gap:16px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
-.tmcc-card{flex:none;background:var(--card-background-color,#fff);border:1px solid var(--divider-color);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:11px}
+.tmcc-card{flex:none;background:var(--card-background-color,#fff);border:1px solid var(--divider-color);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:12px}
 /* 模块标题：图标做左槽位、标题下方通栏横线（参照 TeslaMate app） */
 .tmcc-card-t{display:flex;align-items:center;gap:9px;min-height:24px;padding:0 0 9px;font-size:14px;font-weight:600;border-bottom:1px solid var(--divider-color)}
 .tmcc-card-t svg{width:23px;height:23px;flex:none;padding:4px;box-sizing:border-box;border-radius:7px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
@@ -168,8 +168,6 @@ function ensureStyle() {
 .tmcc-inwrap{position:relative;display:flex;align-items:center}
 .tmcc-in{width:100%;height:36px;padding:0 42px 0 11px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box;min-width:0}
 .tmcc-inunit{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--secondary-text-color);pointer-events:none;white-space:nowrap}
-.tmcc-preview{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-top:3px}
-.tmcc-sum-v{font-size:11px;font-weight:500;color:var(--secondary-text-color)}
 .tmcc-ft{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:10px 14px calc(11px + env(safe-area-inset-bottom,0px));background:var(--primary-background-color,#f2f3f5);border-top:1px solid var(--divider-color);position:sticky;bottom:0;box-sizing:border-box}
 .tmcc-act{padding:9px 18px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer;border:1px solid transparent;transition:opacity .15s}
 .tmcc-act-ghost{background:transparent;color:var(--primary-text-color);border-color:var(--divider-color)}
@@ -198,8 +196,8 @@ function ensureStyle() {
   /* 手机端：内容自然聚拢、上下留白均衡；内容超出时退回顶部对齐并可滚动 */
   .tmcc-hd{padding:calc(8px + env(safe-area-inset-top,0px)) 14px 5px}
   .tmcc-rec{margin:0;padding:8px 14px 10px}
-  .tmcc-bd{gap:8px;padding:8px 10px 8px;justify-content:flex-start}
-  .tmcc-card{padding:9px 12px;gap:7px;border-radius:12px}
+  .tmcc-bd{gap:14px;padding:10px 10px 10px;justify-content:flex-start}
+  .tmcc-card{padding:9px 12px;gap:9px;border-radius:12px}
   .tmcc-card-t{font-size:13px}
   .tmcc-info{gap:7px 10px}
   .tmcc-stat-k{font-size:10px}
@@ -209,7 +207,6 @@ function ensureStyle() {
   .tmcc-fld{gap:4px}
   .tmcc-seg-b{padding:7px 4px;font-size:12px}
   .tmcc-in{height:32px}
-  .tmcc-preview{margin-top:2px}
   .tmcc-ft{padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px))}
 }`;
   document.head.appendChild(style);
@@ -562,7 +559,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
                 <input class="tmcc-in" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" autocomplete="off" value="0" aria-label="金额">
                 <span class="tmcc-inunit"></span>
               </div>
-              <div class="tmcc-hint tmcc-preview"><span>预计写入</span><span class="tmcc-sum-v">¥0.00</span></div>
             </div>
           </div>
 
@@ -697,7 +693,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
     const input = overlay.querySelector(".tmcc-in");
     const inunit = overlay.querySelector(".tmcc-inunit");
-    const amount = overlay.querySelector(".tmcc-sum-v");
     const saveBtn = overlay.querySelector(".tmcc-save");
     let baselineAmount = null; // 上次已保存/初始金额，输入变化且不同才允许保存
     const syncSaveState = () => {
@@ -734,15 +729,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
     const currentCharge = () => charges[currentIndex];
 
-    // 当前预览金额（口径与 TeslaMate 服务端一致：每度电按 max(用能,充入)）
-    const currentAmount = () => {
-      const c = currentCharge();
-      if (!c) return 0;
-      const value = Number(input.value) || 0;
-      const base = Math.max(Number(c.energy_used) || 0, Number(c.energy_added) || 0);
-      return mode === "total" ? value : mode === "per_kwh" ? value * base : value * (Number(c.duration_min) || 0);
-    };
-
     // 以指定金额反推某模式下的输入值：金额保持不变，单价自动换算（不固定）
     const applyAmount = (amt, targetMode) => {
       const c = currentCharge();
@@ -762,8 +748,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const update = () => {
       const c = currentCharge();
       if (!c) return;
-      const total = currentAmount();
-      amount.textContent = "¥" + total.toFixed(2);
       inunit.textContent = mode === "total" ? "元" : mode === "per_kwh" ? "元/度" : "元/分钟";
 
       // 充电信息
