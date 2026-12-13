@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.6";
+const CARD_JS_VERSION = "2.1.7";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -235,7 +235,7 @@ function ensureStyle() {
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
-.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:100%;min-height:20px;margin:0;padding:2px 6px;border-radius:6px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tmcc-chart-info{display:flex;align-items:center;gap:10px;width:auto;min-height:20px;margin:0 -15px;padding:2px 15px;border-radius:0;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .tmcc-chart-info.show{visibility:visible}
 /* 图表静态图例：蓝=电量%、绿=功率kW、橙=电池加热 */
 .tmcc-chart-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:4px 0 0;color:var(--secondary-text-color);font-size:11px}
