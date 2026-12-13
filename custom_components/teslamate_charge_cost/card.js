@@ -50,13 +50,13 @@ function ensureStyle() {
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
 @keyframes tmccPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes tmccSlide{from{transform:translateY(100%)}to{transform:none}}
-.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;animation:tmccFade .18s ease-out}
+.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;overscroll-behavior:contain;touch-action:none;animation:tmccFade .18s ease-out}
 .tmcc-overlay.tmcc-closing{animation:tmccFadeOut .15s ease-in forwards}
 .tmcc-panel{width:min(460px,100%);max-height:calc(100vh - 24px);background:var(--primary-background-color,#f2f3f5);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1)}
 .tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px}
 .tmcc-hd-t{flex:1;font-size:15px;font-weight:600}
 .tmcc-x{width:26px;height:26px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:17px;line-height:1}
-.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2px 10px 8px;display:flex;flex-direction:column;gap:6px}
+.tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2px 10px 8px;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
 .tmcc-card{flex:none;background:var(--card-background-color,#fff);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:7px}
 .tmcc-card-t{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
@@ -347,6 +347,21 @@ class TeslaMateChargeCostCard extends HTMLElement {
     document.body.appendChild(overlay);
     this._dialog = overlay;
 
+    // 锁定背景页面滚动：保存原值，弹窗打开期间禁止 body/html 滚动
+    this._prevBodyOverflow = document.body.style.overflow;
+    this._prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    // 遮罩层拦截滚轮/触摸滚动，但允许弹窗内容区(.tmcc-bd)自身滚动
+    const blockScroll = (e) => {
+      if (e.target.closest && e.target.closest(".tmcc-bd")) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    overlay._blockScroll = blockScroll;
+    overlay.addEventListener("wheel", blockScroll, { passive: false });
+    overlay.addEventListener("touchmove", blockScroll, { passive: false });
+
     const select = overlay.querySelector(".tmcc-sel");
     charges.forEach((c, index) => {
       const option = document.createElement("option");
@@ -523,6 +538,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   closeDialog() {
+    // 恢复背景页面滚动
+    if (this._prevBodyOverflow !== undefined) {
+      document.body.style.overflow = this._prevBodyOverflow;
+      this._prevBodyOverflow = undefined;
+    }
+    if (this._prevHtmlOverflow !== undefined) {
+      document.documentElement.style.overflow = this._prevHtmlOverflow;
+      this._prevHtmlOverflow = undefined;
+    }
+
     const dlg = this._dialog;
     if (!dlg) return;
     this._dialog = null;
