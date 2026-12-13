@@ -25,7 +25,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "1.2.28"
+CARD_VERSION = "1.2.29"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -140,8 +140,15 @@ def _get_client(hass: HomeAssistant, entry_id: str | None = None) -> TeslaMateCl
 
 
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
-    client = TeslaMateClient(hass, entry.data)
+    # options 中的连接信息优先于初始 data，便于在 UI 里直接修改配置
+    config = {**entry.data, **entry.options}
+    client = TeslaMateClient(hass, config)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = client
+
+    async def _async_update_listener(hass: HomeAssistant, entry) -> None:
+        await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     async def async_set_cost(call):
         client = _get_client(hass, call.data.get("config_entry_id"))

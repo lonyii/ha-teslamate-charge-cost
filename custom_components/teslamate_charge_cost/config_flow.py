@@ -26,13 +26,52 @@ DATA_SCHEMA = vol.Schema(
         vol.Optional(CONF_API_URL, default=""): str,
         vol.Optional(CONF_API_USERNAME, default=""): str,
         vol.Optional(CONF_API_PASSWORD, default=""): str,
-        vol.Required(CONF_BASE_URL): str,
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_CAR_ID, default=DEFAULT_CAR_ID): int,
+        vol.Optional(CONF_BASE_URL, default=""): str,
+        vol.Optional(CONF_USERNAME, default=""): str,
+        vol.Optional(CONF_PASSWORD, default=""): str,
+        vol.Optional(CONF_CAR_ID, default=DEFAULT_CAR_ID): vol.All(vol.Coerce(int), vol.Range(min=1)),
         vol.Optional(CONF_CAR_NAME, default=""): str,
     }
 )
+
+
+def _clean_input(user_input: dict) -> tuple[dict, str]:
+    """Normalize URLs / car id and return (cleaned, error_code)."""
+    cleaned = dict(user_input)
+    api_url = (cleaned.get(CONF_API_URL) or "").strip().rstrip("/")
+    base_url = (cleaned.get(CONF_BASE_URL) or "").strip().rstrip("/")
+    try:
+        if api_url:
+            api_url = cv.url(api_url)
+        if base_url:
+            base_url = cv.url(base_url)
+    except vol.Invalid:
+        return cleaned, "invalid_url"
+    if not base_url:
+        return cleaned, "invalid_url"
+    try:
+        car_id = int(cleaned.get(CONF_CAR_ID, DEFAULT_CAR_ID) or DEFAULT_CAR_ID)
+    except (TypeError, ValueError):
+        return cleaned, "invalid_car"
+    if car_id < 1:
+        return cleaned, "invalid_car"
+    cleaned.update(
+        {
+            CONF_API_URL: api_url,
+            CONF_BASE_URL: base_url,
+            CONF_CAR_ID: car_id,
+            CONF_CAR_NAME: (cleaned.get(CONF_CAR_NAME) or "").strip(),
+        }
+    )
+    return cleaned, ""
+
+
+def _validate_result(result: str) -> str:
+    return {
+        "cannot_connect_api": "cannot_connect_api",
+        "cannot_connect_web": "cannot_connect_web",
+        "invalid_car": "invalid_car",
+    }.get(result, "")
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -43,46 +82,49 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         errors = {}
         if user_input is not None:
-            api_url = (user_input.get(CONF_API_URL) or "").strip().rstrip("/")
-            base_url = user_input[CONF_BASE_URL].strip().rstrip("/")
-            try:
-                if api_url:
-                    api_url = cv.url(api_url)
-                base_url = cv.url(base_url)
-            except vol.Invalid:
-                errors["base"] = "invalid_url"
-
-            car_id = int(user_input.get(CONF_CAR_ID, DEFAULT_CAR_ID) or DEFAULT_CAR_ID)
-            car_name = (user_input.get(CONF_CAR_NAME) or "").strip()
-            if car_id < 1:
-                errors["base"] = "invalid_car"
-
-            if not errors:
-                cleaned = dict(user_input)
-                cleaned.update(
-                    {
-                        CONF_API_URL: api_url,
-                        CONF_BASE_URL: base_url,
-                        CONF_CAR_ID: car_id,
-                        CONF_CAR_NAME: car_name,
-                    }
+            cleaned, error = _clean_input(user_input)
+            if error:
+                errors["base"] = error
+            else:
+                await self.async_set_unique_id(
+                    f"{cleaned[CONF_API_URL] or cleaned[CONF_BASE_URL]}|"
+                    f"{cleaned[CONF_CAR_ID]}|{cleaned[CONF_CAR_NAME]}"
                 )
-                await self.async_set_unique_id(f"{api_url or base_url}|{car_id}|{car_name}")
                 self._abort_if_unique_id_configured()
-                client = TeslaMateClient(self.hass, cleaned)
-                result = await client.async_validate()
-                if result == "cannot_connect_api":
-                    errors["base"] = "cannot_connect_api"
-                elif result == "cannot_connect_web":
-                    errors["base"] = "cannot_connect_web"
-                elif result == "invalid_car":
-                    errors["base"] = "invalid_car"
+                result = await TeslaMateClient(self.hass, cleaned).async_validate()
+                error = _validate_result(result)
+                if error:
+                    errors["base"] = error
                 else:
                     return self.async_create_entry(
-                        title=f"TeslaMate 车辆 {car_id}",
+                        title=f"TeslaMate 车辆 {cleaned[CONF_CAR_ID]}",
                         data=cleaned,
                     )
-        return self.async_show_form(step_id="user", data_schema=DATA_SCHEMA, errors=errors)
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self._schema_with_defaults(user_input or {}),
+            errors=errors,
+        )
+
+    @staticmethod
+    def _schema_with_defaults(values: dict) -> vol.Schema:
+        def default(key, fallback=""):
+            return values.get(key, fallback)
+
+        return vol.Schema(
+            {
+                vol.Optional(CONF_BASE_URL, default=default(CONF_BASE_URL)): str,
+                vol.Optional(CONF_USERNAME, default=default(CONF_USERNAME)): str,
+                vol.Optional(CONF_PASSWORD, default=default(CONF_PASSWORD)): str,
+                vol.Optional(CONF_API_URL, default=default(CONF_API_URL)): str,
+                vol.Optional(CONF_API_USERNAME, default=default(CONF_API_USERNAME)): str,
+                vol.Optional(CONF_API_PASSWORD, default=default(CONF_API_PASSWORD)): str,
+                vol.Optional(
+                    CONF_CAR_ID, default=default(CONF_CAR_ID, DEFAULT_CAR_ID)
+                ): vol.All(vol.Coerce(int), vol.Range(min=1)),
+                vol.Optional(CONF_CAR_NAME, default=default(CONF_CAR_NAME)): str,
+            }
+        )
 
     @staticmethod
     @callback
@@ -91,23 +133,28 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class OptionsFlow(config_entries.OptionsFlow):
-    """Allow changing the car id without re-entering passwords."""
+    """Allow changing all connection settings without recreating the entry."""
+
+    @property
+    def _current(self) -> dict:
+        return {**self.config_entry.data, **self.config_entry.options}
 
     async def async_step_init(self, user_input=None):
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            cleaned, error = _clean_input(user_input)
+            if error:
+                errors["base"] = error
+            else:
+                result = await TeslaMateClient(self.hass, cleaned).async_validate()
+                error = _validate_result(result)
+                if error:
+                    errors["base"] = error
+                else:
+                    # 全部字段写入 options，覆盖原 data，无需删条目重建
+                    return self.async_create_entry(title="", data=cleaned)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        CONF_CAR_ID,
-                        default=self.config_entry.data.get(CONF_CAR_ID, DEFAULT_CAR_ID),
-                    ): int,
-                    vol.Optional(
-                        CONF_CAR_NAME,
-                        default=self.config_entry.data.get(CONF_CAR_NAME, ""),
-                    ): str,
-                }
-            ),
+            data_schema=ConfigFlow._schema_with_defaults(self._current),
+            errors=errors,
         )
