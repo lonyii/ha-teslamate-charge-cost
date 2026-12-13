@@ -80,10 +80,12 @@ function ensureStyle() {
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：与卡片风格统一 */
-.tmcc-rec{background:var(--card-background-color,#fff);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
+.tmcc-rec{position:relative;background:var(--card-background-color,#fff);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
+.tmcc-rec-hd{cursor:pointer}
 .tmcc-rec-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--secondary-text-color)}
-.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s}
-.tmcc-rec-cur:hover,.tmcc-rec-cur:focus{border-color:var(--primary-color);outline:none}
+.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
+.tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
+.tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
 .tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
 .tmcc-rec-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tmcc-rec-t{font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -91,10 +93,11 @@ function ensureStyle() {
 .tmcc-rec-cur .tmcc-rec-s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tmcc-rec-arrow{flex:none;width:16px;height:16px;color:var(--secondary-text-color);transition:transform .2s}
 .tmcc-rec.open .tmcc-rec-arrow{transform:rotate(180deg)}
-.tmcc-rec-list{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow-y:auto;border-radius:10px;background:var(--secondary-background-color);padding:4px;scrollbar-width:none}
+/* 悬浮下拉面板：脱离文档流，覆盖下方卡片 */
+.tmcc-rec-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(300px,42vh);overflow-y:auto;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color,#fff);padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);scrollbar-width:none;animation:tmccPop .16s ease-out}
 .tmcc-rec-list::-webkit-scrollbar{width:0;height:0}
-.tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;transition:background .12s}
-.tmcc-rec-item:hover{background:rgba(128,128,128,.12)}
+.tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px;cursor:pointer;transition:background .12s}
+.tmcc-rec-item:hover,.tmcc-rec-item:active{background:rgba(128,128,128,.14)}
 .tmcc-rec-item[data-active="1"]{background:rgba(74,163,224,.14)}
 .tmcc-rec-item .tmcc-rec-id{min-width:42px}
 .tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
@@ -340,7 +343,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         </div>
         <div class="tmcc-bd">
           <div class="tmcc-rec">
-            <div class="tmcc-card-t">
+            <div class="tmcc-card-t tmcc-rec-hd" role="button" tabindex="0">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
               <span>充电记录</span>
               <span class="tmcc-rec-count"></span>
@@ -465,10 +468,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
         if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
       }
     };
-    recCur.addEventListener("click", toggleRec);
-    recCur.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleRec(); }
-    });
+    const bindToggle = (el) => {
+      if (!el) return;
+      el.addEventListener("click", toggleRec);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleRec(); }
+      });
+    };
+    bindToggle(recCur);
+    bindToggle(overlay.querySelector(".tmcc-rec-hd"));
 
     const input = overlay.querySelector(".tmcc-in");
     const unit = overlay.querySelector(".tmcc-unit");
