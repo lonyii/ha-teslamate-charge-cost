@@ -79,9 +79,26 @@ function ensureStyle() {
 .tmcc-bar{height:1px;background:var(--divider-color);margin:0}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
-.tmcc-fld-rec{flex-direction:row;align-items:center;gap:10px}
-.tmcc-fld-rec>label{white-space:nowrap}
-.tmcc-sel{width:100%;height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:14px;box-sizing:border-box}
+/* 充电记录选择器：与卡片风格统一 */
+.tmcc-rec{background:var(--card-background-color,#fff);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px}
+.tmcc-rec-count{margin-left:auto;font-size:11px;font-weight:400;color:var(--secondary-text-color)}
+.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s}
+.tmcc-rec-cur:hover,.tmcc-rec-cur:focus{border-color:var(--primary-color);outline:none}
+.tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
+.tmcc-rec-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tmcc-rec-t{font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmcc-rec-s{font-size:11px;color:var(--secondary-text-color);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmcc-rec-cur .tmcc-rec-s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tmcc-rec-arrow{flex:none;width:16px;height:16px;color:var(--secondary-text-color);transition:transform .2s}
+.tmcc-rec.open .tmcc-rec-arrow{transform:rotate(180deg)}
+.tmcc-rec-list{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow-y:auto;border-radius:10px;background:var(--secondary-background-color);padding:4px;scrollbar-width:none}
+.tmcc-rec-list::-webkit-scrollbar{width:0;height:0}
+.tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;transition:background .12s}
+.tmcc-rec-item:hover{background:rgba(128,128,128,.12)}
+.tmcc-rec-item[data-active="1"]{background:rgba(74,163,224,.14)}
+.tmcc-rec-item .tmcc-rec-id{min-width:42px}
+.tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
+.tmcc-rec-item[data-active="1"] .tmcc-rec-check{opacity:1}
 .tmcc-soc{padding:10px 13px;border-radius:11px;background:var(--secondary-background-color)}
 .tmcc-soc:empty{display:none}
 .tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:7px}
@@ -322,9 +339,21 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <button class="tmcc-x" aria-label="关闭">×</button>
         </div>
         <div class="tmcc-bd">
-        <div class="tmcc-fld tmcc-fld-rec">
-          <label>充电记录</label>
-            <select class="tmcc-sel"></select>
+          <div class="tmcc-rec">
+            <div class="tmcc-card-t">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              <span>充电记录</span>
+              <span class="tmcc-rec-count"></span>
+            </div>
+            <div class="tmcc-rec-cur" role="button" tabindex="0">
+              <span class="tmcc-rec-id"></span>
+              <div class="tmcc-rec-txt">
+                <div class="tmcc-rec-t"></div>
+                <div class="tmcc-rec-s"></div>
+              </div>
+              <svg class="tmcc-rec-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="tmcc-rec-list" hidden></div>
           </div>
 
           <div class="tmcc-card">
@@ -386,12 +415,59 @@ class TeslaMateChargeCostCard extends HTMLElement {
     overlay.addEventListener("wheel", blockScroll, { passive: false });
     overlay.addEventListener("touchmove", blockScroll, { passive: false });
 
-    const select = overlay.querySelector(".tmcc-sel");
+    // 充电记录选择器（卡片式，替代原生 select）
+    const rec = overlay.querySelector(".tmcc-rec");
+    const recCur = overlay.querySelector(".tmcc-rec-cur");
+    const recList = overlay.querySelector(".tmcc-rec-list");
+    let currentIndex = 0;
+    const recText = (c) => `${fmtDay(c.start_date)} ${fmtTime(c.start_date)}`;
+    const recAddr = (c) => c.address || "未知地点";
+    const renderCurrent = () => {
+      const c = charges[currentIndex];
+      if (!c) return;
+      recCur.querySelector(".tmcc-rec-id").textContent = `#${c.charge_id}`;
+      recCur.querySelector(".tmcc-rec-t").textContent = recText(c);
+      recCur.querySelector(".tmcc-rec-s").textContent = recAddr(c);
+    };
     charges.forEach((c, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = `#${c.charge_id} · ${fmtDay(c.start_date)} ${fmtTime(c.start_date)} · ${c.address || "未知地点"}`;
-      select.appendChild(option);
+      const item = document.createElement("div");
+      item.className = "tmcc-rec-item";
+      item.dataset.index = String(index);
+      item.innerHTML = `
+        <span class="tmcc-rec-id">#${esc(c.charge_id)}</span>
+        <div class="tmcc-rec-txt">
+          <div class="tmcc-rec-t">${esc(recText(c))}</div>
+          <div class="tmcc-rec-s">${esc(recAddr(c))}</div>
+        </div>
+        <svg class="tmcc-rec-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+      if (index === currentIndex) item.setAttribute("data-active", "1");
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        currentIndex = index;
+        recList.querySelectorAll(".tmcc-rec-item").forEach((el) => el.removeAttribute("data-active"));
+        item.setAttribute("data-active", "1");
+        renderCurrent();
+        rec.classList.remove("open");
+        recList.hidden = true;
+        const cc = currentCharge();
+        applyAmount(Number(cc && cc.cost) || 0, mode);
+        update();
+      });
+      recList.appendChild(item);
+    });
+    overlay.querySelector(".tmcc-rec-count").textContent = `共 ${charges.length} 条`;
+    const toggleRec = () => {
+      const open = recList.hidden;
+      recList.hidden = !open;
+      rec.classList.toggle("open", open);
+      if (open) {
+        const active = recList.querySelector('.tmcc-rec-item[data-active="1"]');
+        if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
+      }
+    };
+    recCur.addEventListener("click", toggleRec);
+    recCur.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleRec(); }
     });
 
     const input = overlay.querySelector(".tmcc-in");
@@ -414,7 +490,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     const stat = (k, kIco, v, small, wide) => `<div class="tmcc-stat${wide ? " wide" : ""}"><div class="tmcc-stat-k">${kIco}${k}</div><div class="tmcc-stat-v${small ? " sm" : ""}">${v}</div></div>`;
 
-    const currentCharge = () => charges[Number(select.value) || 0];
+    const currentCharge = () => charges[currentIndex];
 
     // 当前预览金额（口径与 TeslaMate 服务端一致：每度电按 max(用能,充入)）
     const currentAmount = () => {
@@ -515,12 +591,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
       statsEl.innerHTML = stats.join("");
     };
 
-    // 切换记录：以该记录已有费用为基准，按当前模式反推输入
-    select.addEventListener("change", () => {
-      const c = currentCharge();
-      applyAmount(Number(c && c.cost) || 0, mode);
-      update();
-    });
     input.addEventListener("input", update);
     // 切换方式：以该记录已有费用为基准反推单价，金额不跳变
     overlay.querySelectorAll(".tmcc-seg-b").forEach((btn) => {
@@ -537,7 +607,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
     overlay.querySelector(".tmcc-x").addEventListener("click", () => this.closeDialog());
     overlay.querySelector(".tmcc-cancel").addEventListener("click", () => this.closeDialog());
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) this.closeDialog();
+      if (e.target === overlay) { this.closeDialog(); return; }
+      // 点击选择器以外区域时收起展开的记录列表
+      if (!rec.contains(e.target) && !recList.hidden) {
+        recList.hidden = true;
+        rec.classList.remove("open");
+      }
     });
     overlay.querySelector(".tmcc-save").addEventListener("click", async () => {
       const c = currentCharge();
@@ -556,6 +631,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       }
     });
     // 初始：总共模式，显示该记录已有费用（无则 0）
+    renderCurrent();
     const first = currentCharge();
     input.value = first && first.cost ? Number(first.cost).toFixed(2) : "0.00";
     update();
