@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.0.8";
+const CARD_JS_VERSION = "2.0.9";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -267,8 +267,8 @@ function ensureStyle() {
 /* 地图开启时：地图 → 费用设置 → 充电信息 → 其余 */
 .tmcc-bd.map-on > *{order:3}
 .tmcc-bd.map-on #tmcc-map-card{order:0}
-.tmcc-bd.map-on #tmcc-fee-card{order:1}
-.tmcc-bd.map-on #tmcc-info-card{order:2}
+.tmcc-bd.map-on #tmcc-info-card{order:1}
+.tmcc-bd.map-on #tmcc-fee-card{order:2}
 /* 缩略图里隐藏底图的矩形版权块与 logo，让底图铺满模块不露方块 */
 .tmcc-map-thumb .leaflet-control-attribution,.tmcc-map-thumb .amap-logo,.tmcc-map-thumb .amap-copyright{display:none !important}
 .tmcc-map-msg{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;font-size:12px;color:var(--secondary-text-color);text-align:center;padding:12px}
