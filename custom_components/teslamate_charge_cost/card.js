@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.49";
+const CARD_JS_VERSION = "1.2.50";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -59,6 +59,85 @@ function fmtTimeSec(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return fmtTime(value);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+}
+
+// ===== 地图辅助：WGS-84 → GCJ-02 转换、地图脚本懒加载、主题检测 =====
+const GCJ_PI = Math.PI, GCJ_A = 6378245.0, GCJ_EE = 0.00669342162296594323;
+function _gcjOut(lng, lat) { return !(lng > 73.66 && lng < 135.05 && lat > 3.86 && lat < 53.55); }
+function _gcjLat(x, y) {
+  let r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+  r += (20*Math.sin(6*x*GCJ_PI) + 20*Math.sin(2*x*GCJ_PI)) * 2/3;
+  r += (20*Math.sin(y*GCJ_PI) + 40*Math.sin(y/3*GCJ_PI)) * 2/3;
+  r += (160*Math.sin(y/12*GCJ_PI) + 320*Math.sin(y*GCJ_PI/30)) * 2/3;
+  return r;
+}
+function _gcjLng(x, y) {
+  let r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+  r += (20*Math.sin(6*x*GCJ_PI) + 20*Math.sin(2*x*GCJ_PI)) * 2/3;
+  r += (20*Math.sin(x*GCJ_PI) + 40*Math.sin(x/3*GCJ_PI)) * 2/3;
+  r += (150*Math.sin(x/12*GCJ_PI) + 300*Math.sin(x/30*GCJ_PI)) * 2/3;
+  return r;
+}
+// WGS-84 -> GCJ-02（高德/国内底图所需坐标系）；境外坐标原样返回
+function wgs84ToGcj02(lng, lat) {
+  if (!Number.isFinite(lng) || !Number.isFinite(lat) || _gcjOut(lng, lat)) return [lng, lat];
+  let dLat = _gcjLat(lng - 105, lat - 35), dLng = _gcjLng(lng - 105, lat - 35);
+  const radLat = lat / 180 * GCJ_PI;
+  let magic = Math.sin(radLat); magic = 1 - GCJ_EE * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * GCJ_PI);
+  dLng = (dLng * 180) / (GCJ_A / sqrtMagic * Math.cos(radLat) * GCJ_PI);
+  return [lng + dLng, lat + dLat];
+}
+// HA 是否深色主题：读 --primary-background-color 亮度，回退 prefers-color-scheme
+function tmccIsDark() {
+  try {
+    const el = document.documentElement || document.body;
+    const cs = getComputedStyle(el);
+    let c = cs.getPropertyValue("--primary-background-color").trim()
+      || cs.getPropertyValue("--card-background-color").trim()
+      || cs.backgroundColor || "";
+    let m = c.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+    if (m) return (Number(m[1])*299 + Number(m[2])*587 + Number(m[3])*114)/1000 < 128;
+    if (/^#([0-9a-f]{6})$/i.test(c)) {
+      const n = parseInt(c.slice(1), 16);
+      return (((n>>16)&255)*299 + ((n>>8)&255)*587 + (n&255)*114)/1000 < 128;
+    }
+  } catch (e) { /* ignore */ }
+  try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; }
+}
+const _tmccScripts = {};
+function loadScriptOnce(key, src, attr) {
+  if (_tmccScripts[key]) return _tmccScripts[key];
+  _tmccScripts[key] = new Promise((resolve, reject) => {
+    if (attr && attr.check && attr.check()) { resolve(); return; }
+    const old = document.querySelector(`script[data-tmcc="${key}"]`);
+    if (old) { resolve(); return; }
+    const s = document.createElement("script");
+    s.src = src; s.async = true; s.dataset.tmcc = key;
+    s.onload = () => resolve();
+    s.onerror = () => { delete _tmccScripts[key]; reject(new Error("脚本加载失败: " + src)); };
+    document.head.appendChild(s);
+  });
+  return _tmccScripts[key];
+}
+function loadAMap(jsKey, securityCode) {
+  if (typeof window.AMap !== "undefined" && window.AMap.Map) return Promise.resolve();
+  if (securityCode) window._AMapSecurityConfig = { securityJsCode: securityCode };
+  return loadScriptOnce("amap", `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(jsKey||"")}`, {
+    check: () => typeof window.AMap !== "undefined" && window.AMap.Map
+  });
+}
+function loadLeaflet() {
+  if (typeof window.L !== "undefined" && window.L.map) return Promise.resolve();
+  if (!document.querySelector('link[data-tmcc="leaflet-css"]')) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    l.dataset.tmcc = "leaflet-css"; document.head.appendChild(l);
+  }
+  return loadScriptOnce("leaflet", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", {
+    check: () => typeof window.L !== "undefined" && window.L.map
+  });
 }
 
 function fmtDayRange(start, end) {
@@ -138,6 +217,21 @@ function ensureStyle() {
 .tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:700;font-style:italic;font-size:13px;white-space:nowrap}
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
+/* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
+.tmcc-map-card{padding:0;overflow:hidden;cursor:pointer}
+.tmcc-map-card:hover{filter:brightness(.97)}
+.tmcc-map-thumb{position:relative;height:132px;background:var(--secondary-background-color)}
+.tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%}
+.tmcc-map-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:9px;background:rgba(20,20,20,.74);color:#fff;font-size:12px;backdrop-filter:blur(6px);pointer-events:none}
+.tmcc-map-bar svg{width:15px;height:15px;flex:none}
+.tmcc-map-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmcc-map-msg{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;font-size:12px;color:var(--secondary-text-color);text-align:center;padding:12px}
+.tmcc-mapdlg{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color);animation:tmccFade .18s ease-out}
+.tmcc-mapdlg-hd{flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.tmcc-mapdlg-hd span{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmcc-mapdlg-x{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
+.tmcc-mapdlg-body{flex:1;min-height:0;position:relative}
+.tmcc-mapdlg-body .amap-container,.tmcc-mapdlg-body .leaflet-container{width:100%;height:100%}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：固定在弹窗顶部，不随下方内容滚动 */
@@ -324,6 +418,28 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
           <input class="e-cap" type="number" min="1" step="1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh">
           <span class="hint">无 SOC 数据时按此容量估算电量进度</span>
         </div>
+        <div class="tmcc-ed-grp">地图（可选）</div>
+        <div class="tmcc-ed-r">
+          <label>底图服务</label>
+          <select class="e-map">
+            <option value="none" ${(c.map_provider || "none") === "none" ? "selected" : ""}>关闭</option>
+            <option value="amap" ${c.map_provider === "amap" ? "selected" : ""}>高德地图（国内坐标转换）</option>
+            <option value="carto" ${c.map_provider === "carto" ? "selected" : ""}>CartoDB（原始坐标）</option>
+          </select>
+          <span class="hint">在弹窗顶部显示充电位置地图；高德需填 Key，CartoDB 免费无需 Key</span>
+        </div>
+        <div class="e-amap-wrap" ${c.map_provider === "amap" ? "" : "hidden"}>
+          <div class="tmcc-ed-r">
+            <label>高德 Web端 Key</label>
+            <input class="e-amap-key" type="text" value="${esc(c.amap_key || "")}" placeholder="高德 JS API 的 Key">
+            <span class="hint">在高德开放平台申请的「Web端(JS API)」类型 Key</span>
+          </div>
+          <div class="tmcc-ed-r">
+            <label>安全密钥 jsCode</label>
+            <input class="e-amap-sec" type="text" value="${esc(c.amap_security || "")}" placeholder="高德 2.0 安全密钥">
+            <span class="hint">高德 2.0 必填；与 Key 配套，在高德控制台查看</span>
+          </div>
+        </div>
       </div>`;
     const title = this.querySelector(".e-title");
     const zero = this.querySelector(".e-zero");
@@ -344,6 +460,17 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
     if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
     if (cap) cap.addEventListener("change", (e) => this._emit({ battery_capacity: Number(e.target.value) || 60 }));
+    const mapSel = this.querySelector(".e-map");
+    const amapWrap = this.querySelector(".e-amap-wrap");
+    const amapKey = this.querySelector(".e-amap-key");
+    const amapSec = this.querySelector(".e-amap-sec");
+    if (mapSel) mapSel.addEventListener("change", (e) => {
+      const v = e.target.value;
+      if (amapWrap) amapWrap.hidden = v !== "amap";
+      this._emit({ map_provider: v });
+    });
+    if (amapKey) amapKey.addEventListener("input", (e) => this._emit({ amap_key: e.target.value.trim() }));
+    if (amapSec) amapSec.addEventListener("input", (e) => this._emit({ amap_security: e.target.value.trim() }));
     this._rendered = true;
   }
 
@@ -362,6 +489,12 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
     setVal(".e-entity", c.entity !== undefined ? c.entity : "");
     setVal(".e-sub", c.subtitle !== undefined ? c.subtitle : "");
     setVal(".e-cap", String(Number(c.battery_capacity) || 60));
+    const mapSel = this.querySelector(".e-map");
+    if (mapSel && mapSel.value !== (c.map_provider || "none")) mapSel.value = c.map_provider || "none";
+    const amapWrap = this.querySelector(".e-amap-wrap");
+    if (amapWrap) amapWrap.hidden = (c.map_provider || "none") !== "amap";
+    setVal(".e-amap-key", c.amap_key || "");
+    setVal(".e-amap-sec", c.amap_security || "");
     const zero = this.querySelector(".e-zero");
     if (zero) zero.checked = c.only_zero_cost !== false;
   }
@@ -544,6 +677,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <div class="tmcc-rec-list" hidden></div>
         </div>
         <div class="tmcc-bd">
+          <div class="tmcc-card tmcc-map-card" id="tmcc-map-card" hidden>
+            <div class="tmcc-map-thumb">
+              <div class="tmcc-map-thumb-inner" id="tmcc-map-thumb"></div>
+              <div class="tmcc-map-bar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span id="tmcc-map-addr"></span>
+              </div>
+            </div>
+          </div>
           <div class="tmcc-card">
             <div class="tmcc-card-t">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
@@ -667,6 +809,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         applyAmount(Number(cc && cc.cost) || 0, mode);
         update();
         loadTech();
+        renderMap();
       });
       return item;
     };
@@ -797,6 +940,9 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const chartEl = overlay.querySelector("#tmcc-chart");
     const chartCard = overlay.querySelector("#tmcc-chart-card");
     const chartInfoEl = overlay.querySelector("#tmcc-chart-info");
+    const mapCard = overlay.querySelector("#tmcc-map-card");
+    const mapThumb = overlay.querySelector("#tmcc-map-thumb");
+    const mapAddr = overlay.querySelector("#tmcc-map-addr");
     let mode = "total";
     const detailCache = new Map();
     let detailSeq = 0;
@@ -931,6 +1077,127 @@ class TeslaMateChargeCostCard extends HTMLElement {
       renderChart(d);
       restoreTechScroll();
     };
+
+    // ===== 地图模块 =====
+    const mapProvider = this._config.map_provider || "none";
+    const amapKey = this._config.amap_key || "";
+    const amapSec = this._config.amap_security || "";
+    let thumbMap = null; // 缩略地图实例（切换记录时销毁重建）
+
+    // 由当前记录计算底图所需坐标：[纬度, 经度]。高德转 GCJ-02，CartoDB 用原始 WGS-84。
+    const coordsFor = (c) => {
+      if (!c) return null;
+      const lat = Number(c.latitude), lng = Number(c.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+      if (mapProvider === "amap") {
+        const [glng, glat] = wgs84ToGcj02(lng, lat);
+        return [glat, glng];
+      }
+      return [lat, lng];
+    };
+
+    const addressOf = (c) => c && (c.address || "").trim() ? c.address.trim() : "充电位置";
+
+    // 销毁缩略地图实例，避免切换记录时实例叠加
+    const destroyThumb = () => {
+      try {
+        if (thumbMap) {
+          if (thumbMap.destroy) thumbMap.destroy();
+          else if (window.L && thumbMap.remove) thumbMap.remove();
+        }
+      } catch (e) { /* ignore */ }
+      thumbMap = null;
+      mapThumb.innerHTML = "";
+    };
+    overlay._tmccCleanup = destroyThumb;
+
+    // 渲染顶部缩略地图（不可交互）
+    const renderMap = async () => {
+      if (mapProvider === "none") { mapCard.hidden = true; return; }
+      const c = currentCharge();
+      const coord = coordsFor(c);
+      if (!coord) { destroyThumb(); mapCard.hidden = true; return; }
+      mapAddr.textContent = addressOf(c);
+      mapCard.hidden = false;
+      const dark = tmccIsDark();
+      destroyThumb();
+      try {
+        if (mapProvider === "amap") {
+          if (!amapKey) { mapThumb.innerHTML = `<div class="tmcc-map-msg">请先在卡片配置中填写高德 Key</div>`; return; }
+          await loadAMap(amapKey, amapSec);
+          if (typeof window.AMap === "undefined") throw new Error("高德地图加载失败");
+          thumbMap = new window.AMap.Map(mapThumb, {
+            center: [coord[1], coord[0]], zoom: 15,
+            mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
+          });
+          new window.AMap.Marker({ position: [coord[1], coord[0]], map: thumbMap });
+        } else {
+          await loadLeaflet();
+          if (typeof window.L === "undefined") throw new Error("Leaflet 加载失败");
+          thumbMap = window.L.map(mapThumb, {
+            zoomControl: false, dragging: false, scrollWheelZoom: false,
+            doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false,
+          }).setView(coord, 15);
+          const tile = dark ? "dark_all" : "light_all";
+          window.L.tileLayer(`https://{s}.basemaps.cartocdn.com/${tile}/{z}/{x}/{y}{r}.png`, {
+            subdomains: "abcd", maxZoom: 19,
+            attribution: "&copy; OpenStreetMap &copy; CARTO",
+          }).addTo(thumbMap);
+          window.L.marker(coord).addTo(thumbMap);
+        }
+      } catch (e) {
+        mapThumb.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
+      }
+    };
+
+    // 点击地图卡片：弹出全屏可缩放、拖动地图
+    mapCard.addEventListener("click", () => {
+      const c = currentCharge();
+      const coord = coordsFor(c);
+      if (!coord) return;
+      const dark = tmccIsDark();
+      const dlg = document.createElement("div");
+      dlg.className = "tmcc-mapdlg";
+      const bodyId = "tmcc-map-full-body";
+      dlg.innerHTML = `
+        <div class="tmcc-mapdlg-hd">
+          <span>${esc(addressOf(c))}</span>
+          <button class="tmcc-mapdlg-x" aria-label="关闭">×</button>
+        </div>
+        <div class="tmcc-mapdlg-body" id="${bodyId}"></div>`;
+      document.body.appendChild(dlg);
+      const close = () => {
+        try { if (dlg._map) { if (dlg._map.destroy) dlg._map.destroy(); else if (window.L && dlg._map.remove) dlg._map.remove(); } } catch (e) {}
+        if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      };
+      dlg.querySelector(".tmcc-mapdlg-x").addEventListener("click", close);
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+      const body = dlg.querySelector("#" + bodyId);
+      (async () => {
+        try {
+          if (mapProvider === "amap") {
+            await loadAMap(amapKey, amapSec);
+            dlg._map = new window.AMap.Map(body, {
+              center: [coord[1], coord[0]], zoom: 16,
+              mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
+            });
+            new window.AMap.Marker({ position: [coord[1], coord[0]], map: dlg._map });
+          } else {
+            await loadLeaflet();
+            dlg._map = window.L.map(body, { zoomControl: true }).setView(coord, 16);
+            const tile = dark ? "dark_all" : "light_all";
+            window.L.tileLayer(`https://{s}.basemaps.cartocdn.com/${tile}/{z}/{x}/{y}{r}.png`, {
+              subdomains: "abcd", maxZoom: 19,
+              attribution: "&copy; OpenStreetMap &copy; CARTO",
+            }).addTo(dlg._map);
+            window.L.marker(coord).addTo(dlg._map);
+          }
+        } catch (e) {
+          body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
+        }
+      })();
+    });
 
     // 图表：电池电量(蓝,左轴%)+充电功率(绿,右轴kW)双折线；电池加热以半透明橙线画在 0 刻度
     const renderChart = (d) => {
@@ -1190,6 +1457,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     applyAmount(Number(first && first.cost) || 0, mode);
     update();
     loadTech();
+    renderMap();
   }
 
   closeDialog() {
@@ -1208,6 +1476,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const dlg = this._dialog;
     if (!dlg) return;
     this._dialog = null;
+    try { if (dlg._tmccCleanup) dlg._tmccCleanup(); } catch (e) { /* ignore */ }
     if (!dlg.parentNode) return;
     dlg.classList.add("tmcc-closing");
     setTimeout(() => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); }, 160);

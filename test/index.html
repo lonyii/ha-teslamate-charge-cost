@@ -44,7 +44,10 @@ title: 登记充电费用</code></pre>
         duration_min: 51,
         soc_start: 42,
         soc_end: 100,
-        cost: 0
+        cost: 0,
+        // 南昌青山湖一带 WGS-84 坐标，用于验证地图模块
+        latitude: 28.682 + (i % 5) * 0.001,
+        longitude: 115.982 + (i % 3) * 0.001
       };
     });
 

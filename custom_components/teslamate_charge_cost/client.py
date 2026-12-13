@@ -155,6 +155,17 @@ class TeslaMateClient:
                 for row in rows:
                     raw[row["charge_id"]] = row
 
+        def _coord(row, *keys):
+            for k in keys:
+                v = row.get(k)
+                if v is None or v == "":
+                    continue
+                try:
+                    return round(float(v), 6)
+                except (TypeError, ValueError):
+                    continue
+            return None
+
         charges = []
         for row in raw.values():
             battery = row.get("battery_details") or {}
@@ -175,6 +186,9 @@ class TeslaMateClient:
                     "range_end": round(float(range_ideal.get("end_range") or 0), 1) or None,
                     "outside_temp": row.get("outside_temp_avg"),
                     "odometer": row.get("odometer"),
+                    # 地理坐标：Web 路线来自 position 隐藏字段；API 路线容错多字段名
+                    "latitude": _coord(row, "latitude", "lat", "start_latitude"),
+                    "longitude": _coord(row, "longitude", "lon", "lng", "start_longitude"),
                     "car_name": "",
                 }
             )
