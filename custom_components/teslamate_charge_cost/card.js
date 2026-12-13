@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.42";
+const CARD_JS_VERSION = "1.2.43";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -120,10 +120,11 @@ function ensureStyle() {
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
-.tmcc-chart-info{display:flex;align-items:center;gap:12px;min-height:36px;padding:7px 12px;border-radius:10px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden}
-.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tmcc-chart-info-i{display:inline-flex;align-items:center;gap:6px;color:var(--primary-text-color);font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tmcc-chart-info-i i{width:9px;height:9px;border-radius:50%;flex:none}
+.tmcc-chart-info{display:flex;align-items:center;gap:10px;min-height:36px;padding:7px 12px;border-radius:10px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
+.tmcc-chart-info.show{visibility:visible}
+.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：固定在弹窗顶部，不随下方内容滚动 */
@@ -1029,11 +1030,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
         if (p.power != null) { crossPow.style.display = ""; crossPow.setAttribute("cx", vx); crossPow.setAttribute("cy", yPow(p.power).toFixed(1)); }
         else crossPow.style.display = "none";
         showInfo(p);
+        chartInfoEl.classList.add("show");
       };
       const hideTip = () => {
         active = false;
         if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
         cross.style.display = "none";
+        chartInfoEl.classList.remove("show");
       };
       const pointX = (e) => (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX);
       // 鼠标：悬浮即显示详情；触摸：长按 260ms 激活后跟手（避免滑动列表时误触）
