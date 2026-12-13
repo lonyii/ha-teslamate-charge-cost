@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.44";
+const CARD_JS_VERSION = "1.2.45";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -89,7 +89,9 @@ function ensureStyle() {
 @keyframes tmccFadeOut{from{opacity:1}to{opacity:0}}
 @keyframes tmccPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes tmccSlide{from{transform:translateY(100%)}to{transform:none}}
-.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;overscroll-behavior:contain;touch-action:none;animation:tmccFade .18s ease-out}
+.tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;overscroll-behavior:contain;touch-action:none;animation:tmccFade .18s ease-out;--tmcc-num-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+/* 所有数字改用 app 截图里的圆润等宽字体（tabular figures），仅作用于数字不影响中文/字母 */
+.tmcc-panel .tmcc-stat-v,.tmcc-panel .tmcc-stat-sub,.tmcc-panel .tmcc-range-sub,.tmcc-panel .tmcc-soc-top,.tmcc-panel .tmcc-in,.tmcc-panel .tmcc-inunit,.tmcc-panel .tmcc-rec-id,.tmcc-panel .tmcc-rec-t,.tmcc-panel .tmcc-chart-info-t,.tmcc-panel .tmcc-chart-info-i,.tmcc-panel .tmcc-chart svg text,.tmcc-panel .tmcc-rec-more{font-family:var(--tmcc-num-font);font-variant-numeric:tabular-nums lining-nums}
 .tmcc-overlay.tmcc-closing{animation:tmccFadeOut .15s ease-in forwards}
 .tmcc-panel{width:min(500px,100%);max-height:calc(100vh - 24px);background:var(--primary-background-color,#f2f3f5);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1)}
 .tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px}
@@ -102,6 +104,8 @@ function ensureStyle() {
 .tmcc-card-t{display:flex;align-items:center;gap:9px;min-height:24px;padding:0 0 9px;font-size:14px;font-weight:600;border-bottom:1px solid var(--divider-color)}
 .tmcc-card-t svg{width:23px;height:23px;flex:none;padding:4px;box-sizing:border-box;border-radius:7px;background:rgba(var(--primary-color-rgb,33,150,243),.12);color:var(--primary-color)}
 .tmcc-card[hidden]{display:none !important}
+/* 图表卡片：标题与图表间距收紧，详情条隐藏时不留空档 */
+#tmcc-chart-card{gap:9px}
 .tmcc-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
 /* 参数项作为定位参照，让图标垂直居中于「标题行 + 正文行」整体 */
 .tmcc-stat{position:relative;display:flex;flex-direction:column;gap:3px}
@@ -120,8 +124,8 @@ function ensureStyle() {
 .tmcc-chart-plot{position:relative}
 .tmcc-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 /* 详情条：标题与图表之间，参照 TeslaMate app 的时间+色点+数值样式 */
-.tmcc-chart-info{display:flex;align-items:center;gap:10px;min-height:28px;padding:4px 12px;border-radius:9px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden;visibility:hidden}
-.tmcc-chart-info.show{visibility:visible}
+.tmcc-chart-info{display:none;align-items:center;gap:10px;min-height:28px;padding:4px 12px;border-radius:9px;background:var(--primary-background-color,rgba(0,0,0,.06));box-sizing:border-box;overflow:hidden}
+.tmcc-chart-info.show{display:flex}
 .tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
