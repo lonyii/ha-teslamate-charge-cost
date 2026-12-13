@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.1.7";
+const CARD_JS_VERSION = "2.1.8";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -241,7 +241,7 @@ function ensureStyle() {
 .tmcc-chart-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:4px 0 0;color:var(--secondary-text-color);font-size:11px}
 .tmcc-chart-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .tmcc-chart-legend i{width:8px;height:8px;border-radius:50%;flex:none}
-.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:700;font-style:italic;font-size:13px;white-space:nowrap}
+.tmcc-chart-info-t{color:var(--secondary-text-color);font-weight:700;font-size:13px;white-space:nowrap}
 .tmcc-chart-info-i{display:inline-flex;align-items:center;gap:5px;color:var(--primary-text-color);font-weight:600;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tmcc-chart-info-i i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 地图模块：顶部缩略卡片 + 全屏可缩放地图弹窗 */
