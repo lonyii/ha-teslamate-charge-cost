@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import shutil
+from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
+from homeassistant.components.lovelace import LOVELACE_DATA
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -21,6 +25,11 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+CARD_VERSION = "1.2.0"
+CARD_FILENAME = "teslamate-charge-cost-card.js"
+CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
+CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
+
 SERVICE_SCHEMA = vol.Schema(
     {
         vol.Required("charge_id"): cv.positive_int,
@@ -31,8 +40,67 @@ SERVICE_SCHEMA = vol.Schema(
 )
 
 
+def _copy_card_file(hass: HomeAssistant) -> None:
+    """Install the bundled card into <config>/www, updating it when changed."""
+    source = Path(__file__).with_name("card.js")
+    www_dir = Path(hass.config.path("www", "community", "ha-teslamate-charge-cost"))
+    www_dir.mkdir(parents=True, exist_ok=True)
+    target = www_dir / CARD_FILENAME
+    if target.exists() and target.read_bytes() == source.read_bytes():
+        return
+    shutil.copyfile(source, target)
+    _LOGGER.info("Installed Lovelace card at %s", target)
+
+
+async def _async_register_lovelace_resource(hass: HomeAssistant) -> None:
+    """Register the card as a Lovelace module resource in storage mode."""
+    lovelace = None
+    for _ in range(30):
+        lovelace = hass.data.get(LOVELACE_DATA)
+        if lovelace is not None:
+            break
+        await asyncio.sleep(1)
+
+    if lovelace is None:
+        _LOGGER.debug("Lovelace not ready yet; card resource was not auto-registered")
+        return
+    if getattr(lovelace, "resource_mode", "storage") != "storage":
+        _LOGGER.debug("Lovelace resources use YAML mode; skipping auto-registration")
+        return
+
+    collection = getattr(lovelace, "resources", None)
+    if collection is None or not hasattr(collection, "async_create_item"):
+        return
+    items = collection.async_items() if hasattr(collection, "async_items") else []
+    existing = next(
+        (item for item in items if (item.get("url") or "").split("?", 1)[0] == CARD_PATH),
+        None,
+    )
+    if existing is not None:
+        if existing.get("url") != CARD_RESOURCE_URL and hasattr(collection, "async_update_item"):
+            await collection.async_update_item(
+                existing["id"], {"res_type": "module", "url": CARD_RESOURCE_URL}
+            )
+            _LOGGER.info("Updated Lovelace resource %s", CARD_RESOURCE_URL)
+        return
+    await collection.async_create_item({"res_type": "module", "url": CARD_RESOURCE_URL})
+    _LOGGER.info("Registered Lovelace resource %s", CARD_RESOURCE_URL)
+
+
+async def _async_auto_setup_card(hass: HomeAssistant) -> None:
+    try:
+        await hass.async_add_executor_job(_copy_card_file, hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Failed to install TeslaMate charge cost card file")
+    try:
+        await _async_register_lovelace_resource(hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Failed to auto-register TeslaMate charge cost card resource")
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.data.setdefault(DOMAIN, {})
+    hass.async_create_task(_async_auto_setup_card(hass))
 
     @websocket_api.websocket_command(
         {

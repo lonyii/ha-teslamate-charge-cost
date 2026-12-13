@@ -38,14 +38,16 @@
 
 ## 卡片用法
 
-把 `www/teslamate-charge-cost-card.js` 复制到 HA 的 `config/www/` 目录，然后在 Lovelace 资源里添加：
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.0`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+
+如果你的 HA 使用 YAML 模式管理 Lovelace 资源，自动注册会跳过，请手动在 `configuration.yaml` 的 `lovelace.resources` 里添加：
 
 ```yaml
-url: /local/teslamate-charge-cost-card.js
-type: module
+- url: /local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js
+  type: module
 ```
 
-再添加卡片：
+然后添加卡片：
 
 ```yaml
 type: custom:teslamate-charge-cost-card
