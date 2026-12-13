@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.51";
+const CARD_JS_VERSION = "1.2.52";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -142,6 +142,13 @@ function loadAMap(jsKey, securityCode) {
     check: () => typeof window.AMap !== "undefined" && window.AMap.Map
   });
 }
+// 车辆定位标记 HTML：蓝色圆形车图标 + 下方地点小字
+function tmccCarMarkerHtml(label) {
+  const car = '<svg viewBox="0 0 24 24"><path d="M5 11l1.4-4.2A2 2 0 0 1 8.3 5.5h7.4a2 2 0 0 1 1.9 1.3L19 11h.5a1.5 1.5 0 0 1 1.5 1.5V17a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11H5zm1.7-.5h10.6l-1.1-3.2a.7.7 0 0 0-.7-.5H8.5a.7.7 0 0 0-.7.5L6.7 10.5zM7 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>';
+  const text = label ? `<div class="tmcc-car-label">${esc(label)}</div>` : "";
+  return `<div class="tmcc-car-marker"><div class="tmcc-car-dot">${car}</div>${text}</div>`;
+}
+
 function loadLeaflet() {
   if (typeof window.L !== "undefined" && window.L.map) return Promise.resolve();
   if (!document.querySelector('link[data-tmcc="leaflet-css"]')) {
@@ -237,6 +244,11 @@ function ensureStyle() {
 .tmcc-map-thumb{position:relative;height:200px;background:var(--secondary-background-color)}
 /* 缩略图不接收指针事件，点击穿透到整张卡片以展开大图 */
 .tmcc-map-thumb-inner,.tmcc-map-thumb .leaflet-container,.tmcc-map-thumb .amap-container{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* 车辆定位标记：蓝色圆形车图标 + 下方地点小字（参照 TeslaMate app） */
+.tmcc-car-marker{position:relative;width:0;height:0}
+.tmcc-car-dot{position:absolute;left:50%;top:0;transform:translate(-50%,-100%);width:32px;height:32px;border-radius:50%;background:#1e88e5;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.tmcc-car-dot svg{width:19px;height:19px;fill:#fff}
+.tmcc-car-label{position:absolute;left:50%;top:4px;transform:translateX(-50%);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.3;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);text-align:center}
 /* 地图开启时：地图 → 费用设置 → 充电信息 → 其余 */
 .tmcc-bd.map-on > *{order:3}
 .tmcc-bd.map-on #tmcc-map-card{order:0}
@@ -461,9 +473,9 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         </div>
         <div class="e-carto-wrap" ${c.map_provider === "carto" ? "" : "hidden"}>
           <div class="tmcc-ed-r">
-            <label>CartoDB / MapTiler API Key</label>
+            <label>CARTO API Key</label>
             <input class="e-carto-key" type="text" value="${esc(c.carto_key || "")}" placeholder="选填">
-            <span class="hint">填了用 MapTiler 的 Carto 风格底图（需 Key）；留空则用免费 CartoDB 底图</span>
+            <span class="hint">在 carto.com 申请的 Key，明暗底图共用；留空则用免费 CARTO 底图</span>
           </div>
         </div>
       </div>`;
@@ -1112,15 +1124,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const amapSec = this._config.amap_security || "";
     const cartoKey = this._config.carto_key || "";
 
-    // CartoDB 瓦片：填了 API Key 用 MapTiler 的 Carto 风格底图，否则用免费 cartocdn
-    const cartoTileUrl = (dark) => {
-      if (cartoKey) {
-        const style = dark ? "dark-matter" : "positron";
-        return `https://api.maptiler.com/maps/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}`;
-      }
-      return `https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`;
-    };
-    const cartoSubdomains = cartoKey ? "abc" : "abcd";
+    // CARTO 瓦片（参照 lonyii/ha-map-card-recode）：亮色 Voyager、暗色 dark_all，
+    // API Key 以 ?key= 附加，明暗共用；留空则直接用免费瓦片。
+    const cartoKeySuffix = cartoKey ? `?key=${encodeURIComponent(cartoKey)}` : "";
+    const cartoTileUrl = (dark) => dark
+      ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png${cartoKeySuffix}`
+      : `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png${cartoKeySuffix}`;
+    const cartoSubdomains = "abcd";
+    const cartoAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
     let thumbMap = null; // 缩略地图实例（切换记录时销毁重建）
 
     // 由当前记录计算底图所需坐标：[纬度, 经度]。高德转 GCJ-02，CartoDB 用原始 WGS-84。
@@ -1172,7 +1183,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
             mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
             dragEnable: false, zoomEnable: false, scrollWheel: false, keyboardEnable: false,
           });
-          new window.AMap.Marker({ position: [coord[1], coord[0]], map: thumbMap });
+          new window.AMap.Marker({
+            position: [coord[1], coord[0]], map: thumbMap,
+            content: tmccCarMarkerHtml(addressOf(c)),
+            offset: new window.AMap.Pixel(0, 0),
+          });
         } else {
           await loadLeaflet();
           if (typeof window.L === "undefined") throw new Error("Leaflet 加载失败");
@@ -1182,9 +1197,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
           }).setView(coord, 15);
           window.L.tileLayer(cartoTileUrl(dark), {
             subdomains: cartoSubdomains, maxZoom: 19,
-            attribution: cartoKey ? "&copy; OpenStreetMap &copy; MapTiler" : "&copy; OpenStreetMap &copy; CARTO",
+            attribution: cartoAttribution,
           }).addTo(thumbMap);
-          window.L.marker(coord).addTo(thumbMap);
+          window.L.marker(coord, {
+            icon: window.L.divIcon({
+              className: "", html: tmccCarMarkerHtml(addressOf(c)),
+              iconSize: [0, 0], iconAnchor: [0, 0],
+            }),
+          }).addTo(thumbMap);
         }
       } catch (e) {
         mapThumb.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
@@ -1222,15 +1242,24 @@ class TeslaMateChargeCostCard extends HTMLElement {
               center: [coord[1], coord[0]], zoom: 16,
               mapStyle: dark ? "amap://styles/dark" : "amap://styles/normal",
             });
-            new window.AMap.Marker({ position: [coord[1], coord[0]], map: dlg._map });
+            new window.AMap.Marker({
+              position: [coord[1], coord[0]], map: dlg._map,
+              content: tmccCarMarkerHtml(addressOf(c)),
+              offset: new window.AMap.Pixel(0, 0),
+            });
           } else {
             await loadLeaflet();
             dlg._map = window.L.map(body, { zoomControl: true }).setView(coord, 16);
             window.L.tileLayer(cartoTileUrl(dark), {
               subdomains: cartoSubdomains, maxZoom: 19,
-              attribution: cartoKey ? "&copy; OpenStreetMap &copy; MapTiler" : "&copy; OpenStreetMap &copy; CARTO",
+              attribution: cartoAttribution,
             }).addTo(dlg._map);
-            window.L.marker(coord).addTo(dlg._map);
+            window.L.marker(coord, {
+              icon: window.L.divIcon({
+                className: "", html: tmccCarMarkerHtml(addressOf(c)),
+                iconSize: [0, 0], iconAnchor: [0, 0],
+              }),
+            }).addTo(dlg._map);
           }
         } catch (e) {
           body.innerHTML = `<div class="tmcc-map-msg">地图加载失败：${esc(String(e && e.message || e))}</div>`;
