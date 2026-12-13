@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.33";
+const CARD_JS_VERSION = "1.2.34";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -109,7 +109,7 @@ function ensureStyle() {
 .tmcc-stat-v{font-size:15px;font-weight:600;line-height:1.35;word-break:break-word;padding-left:26px}
 .tmcc-stat-v.sm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-stat-sub{display:block;font-size:10px;font-weight:400;color:var(--secondary-text-color);line-height:1.3}
-.tmcc-range-sub{font-size:11px;font-weight:400;color:var(--secondary-text-color)}
+.tmcc-range-sub{font-size:11px;font-weight:400;color:var(--secondary-text-color);margin-left:6px}
 /* 地点：独占整行并换行完整显示 */
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
@@ -117,9 +117,10 @@ function ensureStyle() {
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
 /* 充电记录选择器：固定在弹窗顶部，不随下方内容滚动 */
-.tmcc-rec{position:relative;z-index:5;flex:none;margin:0 12px;padding:10px 12px 12px;background:var(--card-background-color,#fff);border-radius:12px;display:flex;flex-direction:column;gap:9px}
+.tmcc-rec{position:relative;z-index:5;flex:none;margin:0;padding:10px 14px;background:var(--primary-background-color,#f2f3f5);display:flex;flex-direction:column;gap:9px;box-sizing:border-box;transition:box-shadow .18s ease,border-color .18s ease;border-bottom:1px solid transparent}
+.tmcc-rec.scrolled{border-bottom-color:var(--divider-color);box-shadow:0 6px 12px -4px rgba(0,0,0,.28)}
 .tmcc-rec-hd{cursor:pointer}
-.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
+.tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
 .tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
 .tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
 .tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
@@ -185,7 +186,7 @@ function ensureStyle() {
   .tmcc-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:18px 18px 0 0;animation:tmccSlide .26s cubic-bezier(.2,.85,.25,1)}
   /* 手机端：内容自然聚拢、上下留白均衡；内容超出时退回顶部对齐并可滚动 */
   .tmcc-hd{padding:calc(8px + env(safe-area-inset-top,0px)) 14px 5px}
-  .tmcc-rec{margin:0 10px;padding:8px 10px 10px}
+  .tmcc-rec{margin:0;padding:8px 14px 10px}
   .tmcc-bd{gap:8px;padding:8px 10px 8px;justify-content:flex-start}
   .tmcc-card{padding:9px 12px;gap:7px;border-radius:12px}
   .tmcc-card-t{font-size:13px}
@@ -668,7 +669,10 @@ class TeslaMateChargeCostCard extends HTMLElement {
     overlay.addEventListener("touchstart", collapseOnOutside, true);
     overlay.addEventListener("mousedown", collapseOnOutside, true);
     // 滚动弹窗内容时自动折叠；滚动记录列表本身时保持展开，方便继续选择
-    overlay.querySelector(".tmcc-bd").addEventListener("scroll", () => {
+    const bd = overlay.querySelector(".tmcc-bd");
+    bd.addEventListener("scroll", () => {
+      // 内容区离开顶部时，给固定下拉框加框线+阴影，提示下方内容被覆盖
+      rec.classList.toggle("scrolled", bd.scrollTop > 1);
       if (!openingRec) closeRec();
     }, { passive: true });
 
