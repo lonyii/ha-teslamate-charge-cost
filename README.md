@@ -67,7 +67,7 @@
 
 ## 卡片用法
 
-**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.50`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
+**v1.2.0 起无需手动安装卡片 JS**：集成加载时会自动把卡片放到 `config/www/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js`，并自动注册为 Lovelace 资源 `/local/community/ha-teslamate-charge-cost/teslamate-charge-cost-card.js?v=1.2.51`（JavaScript 模块）。升级版本时会自动更新文件并刷新资源版本号。
 
 卡片是 HA 原生 tile（磁贴）风格：圆形图标 + 名称 + 状态副标题，电脑端和手机端一致。支持图形化配置，添加卡片时可填写：
 
@@ -85,9 +85,12 @@
 
 - **底图服务**：
   - **关闭**（默认）：不显示地图。
-  - **高德地图**：需在高德开放平台申请「Web端(JS API)」类型的 Key 与配套安全密钥 jsCode，填到下面两项。国内 GPS 坐标会自动通过内置的 GCJ-02 算法转换成高德坐标系后再打点（对齐高德底图，境外坐标不转换）。底图随 HA 明暗主题切换 `normal` / `dark` 样式。
-  - **CartoDB**：免费、无需 Key，直接使用 TeslaMate 记录的原始 WGS-84 坐标；底图随主题切换 `light_all` / `dark_all`。
-- **高德 Web端 Key / 安全密钥 jsCode**：仅高德模式需要；脚本从 `webapi.amap.com` 按需加载，CartoDB 底图脚本从 `unpkg.com` 加载。
+  - **高德地图**：需在高德开放平台申请「Web端(JS API)」类型的 Key 与配套安全密钥 jsCode，填到下面两项。国内 GPS 坐标会自动通过内置的 GCJ-02 算法转换成高德坐标系后再打点（对齐高德底图，境外坐标不转换）。底图随 HA 明暗主题切换 `normal` / `dark`（含高德夜间样式）。
+  - **CartoDB**：直接使用 TeslaMate 记录的原始 WGS-84 坐标；底图随主题切换明暗。可填 API Key（见下），留空则用免费 CartoDB 底图。
+- **高德 Web端 Key / 安全密钥 jsCode**：仅高德模式需要。
+- **CartoDB / MapTiler API Key**：仅 CartoDB 模式；留空用免费 `basemaps.cartocdn.com`，填了则用 MapTiler 的 Carto 风格底图（`positron` / `dark-matter`，需对应 Key）。
+- 地图脚本按需加载：高德从 `webapi.amap.com`，Leaflet 从 `unpkg.com`。
+- 地图开启时，弹窗内「充电费用设置」模块会自动上移到地图正下方，方便登记；点击缩略地图任意位置展开全屏可缩放/拖动大图。
 - 坐标来源：TeslaMate 充电记录自带的经纬度（Web UI `/charge-cost/:id` 页或 TeslaMateApi 均可），无坐标的记录不显示地图。
 
 如果你的 HA 使用 YAML 模式管理 Lovelace 资源，自动注册会跳过，请手动在 `configuration.yaml` 的 `lovelace.resources` 里添加：
@@ -159,7 +162,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.50 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.50`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与上述不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v1.2.51 loaded`，弹窗遮罩元素的 `data-version` 也应为 `1.2.51`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ## 说明
 
