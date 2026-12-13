@@ -442,6 +442,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
       recCur.querySelector(".tmcc-rec-t").textContent = recText(c);
       recCur.querySelector(".tmcc-rec-s").textContent = recAddr(c);
     };
+    let openingRec = false;
+    const closeRec = () => {
+      if (recList.hidden) return;
+      recList.hidden = true;
+      rec.classList.remove("open");
+    };
     charges.forEach((c, index) => {
       const item = document.createElement("div");
       item.className = "tmcc-rec-item";
@@ -460,8 +466,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         recList.querySelectorAll(".tmcc-rec-item").forEach((el) => el.removeAttribute("data-active"));
         item.setAttribute("data-active", "1");
         renderCurrent();
-        rec.classList.remove("open");
-        recList.hidden = true;
+        closeRec();
         const cc = currentCharge();
         applyAmount(Number(cc && cc.cost) || 0, mode);
         update();
@@ -470,13 +475,13 @@ class TeslaMateChargeCostCard extends HTMLElement {
     });
     overlay.querySelector(".tmcc-rec-count").textContent = `共 ${charges.length} 条`;
     const toggleRec = () => {
-      const open = recList.hidden;
-      recList.hidden = !open;
-      rec.classList.toggle("open", open);
-      if (open) {
-        const active = recList.querySelector('.tmcc-rec-item[data-active="1"]');
-        if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
-      }
+      if (!recList.hidden) { closeRec(); return; }
+      recList.hidden = false;
+      rec.classList.add("open");
+      openingRec = true;
+      const active = recList.querySelector('.tmcc-rec-item[data-active="1"]');
+      if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => { openingRec = false; });
     };
     const bindToggle = (el) => {
       if (!el) return;
@@ -487,6 +492,18 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     bindToggle(recCur);
     bindToggle(overlay.querySelector(".tmcc-rec-hd"));
+
+    // 点击/触摸选择器以外区域立即折叠（移动端 click 可能被手势吞掉，故同时监听按下事件）
+    const collapseOnOutside = (e) => {
+      if (!recList.hidden && !rec.contains(e.target)) closeRec();
+    };
+    overlay.addEventListener("pointerdown", collapseOnOutside, true);
+    overlay.addEventListener("touchstart", collapseOnOutside, true);
+    overlay.addEventListener("mousedown", collapseOnOutside, true);
+    // 滚动弹窗内容时自动折叠；滚动记录列表本身时保持展开，方便继续选择
+    overlay.querySelector(".tmcc-bd").addEventListener("scroll", () => {
+      if (!openingRec) closeRec();
+    }, { passive: true });
 
     const input = overlay.querySelector(".tmcc-in");
     const unit = overlay.querySelector(".tmcc-unit");
@@ -627,10 +644,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) { this.closeDialog(); return; }
       // 点击选择器以外区域时收起展开的记录列表
-      if (!rec.contains(e.target) && !recList.hidden) {
-        recList.hidden = true;
-        rec.classList.remove("open");
-      }
+      if (!rec.contains(e.target)) closeRec();
     });
     overlay.querySelector(".tmcc-save").addEventListener("click", async () => {
       const c = currentCharge();
