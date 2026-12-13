@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "1.2.35";
+const CARD_JS_VERSION = "1.2.36";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -114,14 +114,16 @@ function ensureStyle() {
 .tmcc-stat.wide{grid-column:1 / -1}
 .tmcc-stat.wide .tmcc-stat-v.sm{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.4}
 .tmcc-bar{height:1px;background:var(--divider-color);margin:0}
-/* 图表：电池电量+功率双折线、电池加热条、室外温度折线 */
-.tmcc-chart{display:flex;flex-direction:column;gap:2px}
-.tmcc-chart-lbl{font-size:11px;color:var(--secondary-text-color);font-weight:500;padding:2px 0 0}
+/* 图表：电池电量+功率双折线、电池加热条、室外温度折线
+   间距参照 app：图与图例贴近(4px)、分组之间留白(10px)，标签与所属内容贴近(5px) */
+.tmcc-chart{display:flex;flex-direction:column}
 .tmcc-chart svg{display:block;width:100%;height:auto}
-.tmcc-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--secondary-text-color);padding-top:2px}
+.tmcc-chart-lbl{font-size:11px;color:var(--secondary-text-color);font-weight:500;margin:10px 0 5px}
+.tmcc-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--secondary-text-color);margin-top:4px}
 .tmcc-chart-legend span{display:inline-flex;align-items:center;gap:5px}
 .tmcc-chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-.tmcc-heat{position:relative;height:14px;border-radius:7px;background:rgba(128,128,128,.18);overflow:hidden}
+/* 加热条左右缩进与折线绘图区对齐（viewBox 中 padL=26/300≈8.7%、padR=6/300=2%） */
+.tmcc-heat{position:relative;height:13px;border-radius:7px;background:rgba(128,128,128,.18);overflow:hidden;margin:0 2% 0 8.7%}
 .tmcc-heat i{position:absolute;top:0;bottom:0;background:#e8913c;border-radius:2px}
 .tmcc-fld{display:flex;flex-direction:column;gap:7px}
 .tmcc-fld>label{font-size:12px;color:var(--secondary-text-color);font-weight:500}
@@ -932,15 +934,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
           tg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/>`;
           tg += `<text x="${padL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="currentColor" fill-opacity=".5">${Number.isInteger(v) ? v : v.toFixed(0)}</text>`;
         });
-        tempHtml = `<div class="tmcc-chart-lbl">室外温度</div>`
-          + `<svg viewBox="0 0 ${W} ${TH}" preserveAspectRatio="none" role="img" aria-label="室外温度曲线">`
-          + tg + `<polyline points="${tline}" fill="none" stroke="#e05a5a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+        tempHtml = `<svg viewBox="0 0 ${W} ${TH}" preserveAspectRatio="none" role="img" aria-label="室外温度曲线">`
+          + tg + `<polyline points="${tline}" fill="none" stroke="#e05a5a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+          + `<div class="tmcc-chart-legend"><span><i style="background:#e05a5a"></i>室外温度</span></div>`;
       }
 
       chartEl.innerHTML = mainSvg
         + `<div class="tmcc-chart-legend"><span><i style="background:#4a90d9"></i>电池电量</span><span><i style="background:#57c08a"></i>充电功率</span></div>`
         + `<div class="tmcc-chart-lbl">电池加热</div>`
         + `<div class="tmcc-heat">${heatHtml}</div>`
+        + `<div class="tmcc-chart-lbl">室外温度</div>`
         + tempHtml;
       chartCard.hidden = false;
     };
