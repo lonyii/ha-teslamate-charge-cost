@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.0";
+const CARD_JS_VERSION = "2.2.1";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -305,7 +305,7 @@ function ensureStyle() {
 .tmcc-rec-arrow{flex:none;width:16px;height:16px;color:var(--secondary-text-color);transition:transform .2s}
 .tmcc-rec.open .tmcc-rec-arrow{transform:rotate(180deg)}
 /* 悬浮下拉面板：脱离文档流，覆盖下方卡片 */
-.tmcc-rec-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(600px,80vh);overflow-y:auto;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color,#fff);padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);scrollbar-width:none;animation:tmccPop .16s ease-out}
+.tmcc-rec-list{position:absolute;top:calc(100% + 4px);left:14px;right:14px;z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(480px,60vh);overflow-y:auto;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color,#fff);padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);scrollbar-width:none;animation:tmccPop .16s ease-out}
 .tmcc-rec-list[hidden]{display:none}
 .tmcc-rec-list::-webkit-scrollbar{width:0;height:0}
 .tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px;cursor:pointer;transition:background .12s}
@@ -1077,7 +1077,6 @@ class TeslaMateChargeCostCard extends HTMLElement {
       detail.push(stat("日期", ico.calendar, esc(fmtDayRange(c.start_date, c.end_date)), true));
       detail.push(stat("时间", ico.clock, `${esc(fmtTime(c.start_date))} – ${esc(fmtTime(c.end_date))}`));
       detail.push(stat("充电时长", ico.hourglass, fmtDuration(c.duration_min)));
-      if (c.address) detail.push(stat("地点", ico.bolt, esc(c.address), true, true));
       detailEl.innerHTML = detail.join("");
 
       // SOC 进度条：只保留起止/百分比与电量区间，去掉次要说明
