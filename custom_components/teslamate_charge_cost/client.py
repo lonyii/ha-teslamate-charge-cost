@@ -46,6 +46,13 @@ def _basic(user: str, password: str) -> str:
     return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
+def _auth_headers(user: str, password: str) -> dict:
+    """No Authorization header when both user and password are empty (LAN anonymous access)."""
+    if not user and not password:
+        return {}
+    return {"Authorization": _basic(user, password)}
+
+
 def _ws_url(base_url: str) -> str:
     url = urljoin(base_url.rstrip("/") + "/", "live/websocket")
     parsed = urlparse(url)
@@ -82,14 +89,14 @@ class TeslaMateClient:
         self.car_id = int(config.get(CONF_CAR_ID, 1))
         self.car_name = (config.get(CONF_CAR_NAME) or "").strip()
         self.session = async_get_clientsession(hass)
-        self._api_auth = _basic(self.api_user, self.api_pass) if self.api_url else None
-        self._web_auth = _basic(self.user, self.password)
+        self._api_auth = _auth_headers(self.api_user, self.api_pass) if self.api_url else {}
+        self._web_auth = _auth_headers(self.user, self.password)
         self._web_cache: dict = {"ts": None, "charges": []}
 
     async def _async_web_get(self, path: str) -> tuple[int, str]:
         async with self.session.get(
             self.base_url + path,
-            headers={"Authorization": self._web_auth},
+            headers=self._web_auth,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as resp:
             return resp.status, await resp.text()
@@ -100,7 +107,7 @@ class TeslaMateClient:
             try:
                 async with self.session.get(
                     f"{self.api_url}/api/v1/cars/{self.car_id}/status",
-                    headers={"Authorization": self._api_auth},
+                    headers=self._api_auth,
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     if resp.status == 401:
@@ -126,7 +133,7 @@ class TeslaMateClient:
         url = f"{self.api_url}/api/v1/cars/{self.car_id}/charges?{urlencode(params)}"
         async with self.session.get(
             url,
-            headers={"Authorization": self._api_auth},
+            headers=self._api_auth,
             timeout=aiohttp.ClientTimeout(total=30),
         ) as resp:
             if resp.status != 200:
@@ -202,7 +209,7 @@ class TeslaMateClient:
         try:
             async with self.session.get(
                 url,
-                headers={"Authorization": self._api_auth},
+                headers=self._api_auth,
                 timeout=aiohttp.ClientTimeout(total=30),
             ) as resp:
                 if resp.status != 200:
@@ -220,7 +227,7 @@ class TeslaMateClient:
         try:
             async with self.session.get(
                 url,
-                headers={"Authorization": self._api_auth},
+                headers=self._api_auth,
                 timeout=aiohttp.ClientTimeout(total=30),
             ) as resp:
                 if resp.status != 200:
@@ -412,7 +419,7 @@ class TeslaMateClient:
             }
         )
 
-        ws_headers = {"Authorization": self._web_auth, "Origin": self.base_url}
+        ws_headers = {**self._web_auth, "Origin": self.base_url}
         async with self.session.ws_connect(
             _ws_url(self.base_url) + "?" + ws_params,
             headers=ws_headers,
