@@ -9,10 +9,10 @@
 - 认证信息只在 Home Assistant 配置页面填写，不写入 YAML，仓库中不含任何密码
 - 写入走 TeslaMate Web UI 自带的费用编辑表单（Phoenix LiveView），不需要数据库账号
 - 可选的充电位置地图模块：高德地图（自动把 GPS 坐标转成国内 GCJ-02 坐标系）或 CartoDB（原始坐标、免费无需 Key），跟随 HA 明暗主题切换底图；点击缩略图弹出全屏可缩放/拖动地图
-- 提供 4 个 sensor 实体：充电费用、待登记充电数、最近一次充电量、最近一次充电时间；写费用后立即刷新，另有 5 分钟定时兜底（见[Sensor 实体](#六sensor-实体)）
+- 提供 1 个「当前充电」sensor 实体：图标 `mdi:ev-station`，充电中/未充电状态可着色，点它的「更多信息」直接打开登记弹窗（见[Sensor 实体](#六sensor-实体)）
 - 卡片和地图弹窗支持 ESC 键退出
 
-> 当前版本：**v2.4.6**
+> 当前版本：**v2.4.7**
 
 ---
 
@@ -194,7 +194,7 @@ cards:
     name: 充电费用
     icon: mdi:currency-cny
     only_zero_cost: true                  # 只列未登记费用的充电
-    entity: sensor.teslamate_che_liang_1_chong_dian_fei_yong_car1  # 副标题显示该实体值，选填
+    entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1  # 副标题显示该实体值，选填
     subtitle: ""                          # 自定义副标题，优先于 entity
     battery_capacity: 62.5                # kWh，仅无 SOC 时估算用，支持小数
     map_provider: amap                    # none / amap / carto
@@ -210,10 +210,6 @@ cards:
         name: 当前充电
         tap_action:
           action: more-info               # 本集成 sensor 会自动改成打开登记弹窗
-      - entity: sensor.teslamate_che_liang_1_dai_deng_ji_chong_dian_shu_car1
-        name: 待登记充电数
-        tap_action:
-          action: more-info
 ```
 
 配套集成配置（设置 → 设备与服务 → TeslaMate 车辆 1 → 配置）：
@@ -306,7 +302,7 @@ lovelace:
       type: module
 ```
 
-> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.4.6`），或在手机浏览器/HA App 里清缓存后强刷。
+> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.4.7`），或在手机浏览器/HA App 里清缓存后强刷。
 
 ### 可选地图模块
 
@@ -327,23 +323,20 @@ lovelace:
 
 ## 六、Sensor 实体
 
-集成会为每辆车创建 4 个 sensor 实体（在「设置 → 设备与服务 → TeslaMate Charge Cost → 实体」里查看）：
+集成会为每辆车创建 1 个 sensor 实体「当前充电 car{N}」（在「设置 → 设备与服务 → TeslaMate Charge Cost → 实体」里查看）：
 
 | 实体 | 单位 | 说明 |
 |---|---|---|
-| 充电费用 car{N} | ¥ | 最近一次充电记录的费用金额（零费用为 0） |
-| 待登记充电数 car{N} | 条 | 当前费用为 0、尚未登记的充电记录数 |
-| 最近一次充电量 car{N} | kWh | 最近一次充电的电量；填了 TeslaMateApi 用充入电量，未填用 Web UI 的合并电量 |
-| 最近一次充电时间 car{N} | 时间戳 | 最近一次充电的开始时间 |
-| 当前充电 car{N} | 充电记录 ID | 来自 TeslaMateApi `charges/current`；state 是当前充电记录 ID，未充电时为 unknown。属性含地址、电量、费用、SOC 等 |
+| 当前充电 car{N} | 充电记录 ID | 来自 TeslaMateApi `charges/current`；state 是当前充电记录 ID，未充电时为 unknown。属性含 `is_charging`、地址、电量、费用、SOC 等 |
 
 - `{N}` 为车辆 ID（默认 1），多车时各自独立。
-- **刷新机制**：卡片或 Service 写入费用后**立即刷新**这些 sensor；另有每 5 分钟定时轮询兜底外部改动。
-- 这些实体可直接用于 HA 的磁贴卡片、自动化触发、历史曲线等任何需要 sensor 的地方。
+- 图标为 `mdi:ev-station`，带 `is_charging` 属性（充电中 true / 未充电 false），配合 card_mod 可在原生卡片/徽章显示绿/灰状态色。
+- 带 `tmcc_open_dialog` 标记，点它的「更多信息」直接打开完整登记弹窗。
+- 每 5 分钟刷新一次；需要 TeslaMateApi（未配置 API 时该实体为 unknown）。
 
 ### 点击实体卡片打开登记弹窗
 
-本集成的 5 个 sensor 都带 `tmcc_open_dialog` 标记，点击它们的"更多信息"会**直接打开完整登记弹窗**（充电记录列表 + 费用表单 + 地图），而不是 HA 默认的 sensor 详情。最简配置：
+本集成的「当前充电」sensor 带 `tmcc_open_dialog` 标记，点击它的"更多信息"会**直接打开完整登记弹窗**（充电记录列表 + 费用表单 + 地图），而不是 HA 默认的 sensor 详情。最简配置：
 
 ```yaml
 type: entities
@@ -468,7 +461,7 @@ data:
 - [ ] 开发者工具 → 操作里有 `teslamate_charge_cost.set_cost` 服务。
 - [ ] 视图里能添加 `TeslaMate Charge Cost` 卡片并正常显示磁贴。
 - [ ] 点击磁贴弹出登记窗口，能看到充电记录列表。
-- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.4.6 loaded`。
+- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.4.7 loaded`。
 
 **常见问题**：
 
@@ -523,7 +516,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.4.6 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.4.6`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.4.7 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.4.7`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ---
 
