@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.4";
+const CARD_JS_VERSION = "2.4.5";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -311,6 +311,10 @@ function ensureStyle() {
 .tmcc-rec-cur{display:flex;align-items:center;gap:10px;width:100%;height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .15s,background .15s}
 .tmcc-rec-cur:hover,.tmcc-rec-cur:focus,.tmcc-rec.open .tmcc-rec-cur{border-color:var(--primary-color);outline:none}
 .tmcc-rec-cur:active{background:rgba(128,128,128,.16)}
+.tmcc-rec-msg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--secondary-text-color);font:inherit;font-size:13px;text-align:center;box-sizing:border-box}
+.tmcc-rec-msg[hidden]{display:none}
+.tmcc-rec-msg .tmcc-spin{width:15px;height:15px;border:2px solid var(--divider-color);border-top-color:var(--primary-color);border-radius:50%;animation:tmccSpin .7s linear infinite;flex:none}
+@keyframes tmccSpin{to{transform:rotate(360deg)}}
 .tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
 .tmcc-rec-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tmcc-rec-t{font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -346,6 +350,7 @@ function ensureStyle() {
 .tmcc-seg[data-mode="per_kwh"] .tmcc-seg-ind{transform:translateX(calc(100% + 4px))}
 .tmcc-seg[data-mode="per_minute"] .tmcc-seg-ind{transform:translateX(calc(200% + 8px))}
 .tmcc-seg.seg-dragging .tmcc-seg-ind{transition:none}
+.tmcc-seg.seg-dragging .tmcc-seg-b{transition:none}
 .tmcc-seg{touch-action:pan-y}
 .tmcc-seg-b{position:relative;z-index:1;padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:color .25s ease}
 .tmcc-seg-b[data-active="1"]{background:transparent;color:#fff;font-weight:600}
@@ -768,8 +773,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
       return;
     }
     const pageSize = 20;
-    let charges = [];
-    let total = 0;
+    // 先弹出窗口（显示加载中），再异步拉取记录填充
+    this.showDialog([], {
+      pageSize,
+      total: 0,
+      onlyZeroCost: this._config.only_zero_cost !== false,
+      lazyLoad: true,
+    });
+    const fill = this._dialogFill;
     try {
       const resp = await this._hass.callWS({
         type: "teslamate_charge_cost/charges",
@@ -777,17 +788,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
         offset: 0,
         only_zero_cost: this._config.only_zero_cost !== false,
       });
-      charges = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
-      total = (resp && resp.total) || (resp && resp.result && resp.result.total) || charges.length;
+      const charges = (resp && resp.charges) || (resp && resp.result && resp.result.charges) || [];
+      const total = (resp && resp.total) || (resp && resp.result && resp.result.total) || charges.length;
+      if (fill) {
+        if (Array.isArray(charges) && charges.length) fill(charges, total);
+        else fill([], 0, "没有符合条件的充电记录");
+      }
     } catch (err) {
-      alert("读取充电记录失败：" + (err && err.message ? err.message : err));
-      return;
+      if (fill) fill([], 0, "读取充电记录失败：" + (err && err.message ? err.message : err));
     }
-    if (!Array.isArray(charges) || !charges.length) {
-      alert("没有符合条件的充电记录");
-      return;
-    }
-    this.showDialog(charges, { pageSize, total, onlyZeroCost: this._config.only_zero_cost !== false });
   }
 
   showDialog(charges, paging) {
@@ -821,6 +830,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
             </div>
             <svg class="tmcc-rec-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
+          <div class="tmcc-rec-msg" hidden></div>
           <div class="tmcc-rec-list" hidden></div>
         </div>
         <div class="tmcc-rec-mask" aria-hidden="true"></div>
@@ -1636,8 +1646,9 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const segInd = seg.querySelector(".tmcc-seg-ind");
     const MODE_KEYS = ["total", "per_kwh", "per_minute"];
     const setMode = (newMode, dragging) => {
-      if (!MODE_KEYS.includes(newMode) || newMode === mode) {
-        // 即使 mode 未变，拖动中也可能需要回弹到原位
+      if (!MODE_KEYS.includes(newMode)) return;
+      // 拖动过程中 UI 已高亮到目标段但 mode 变量未更新，这种“看似相同”的情况仍要完整应用金额
+      if (newMode === mode && seg.dataset.mode === mode) {
         if (dragging) segInd.style.transform = "";
         return;
       }
@@ -1661,35 +1672,40 @@ class TeslaMateChargeCostCard extends HTMLElement {
         setMode(btn.dataset.mode, false);
       });
     });
-    // 拖动滑块切换：按住指示器/整条分段控件横向拖动，按位置吸附到最近段
+    // 拖动滑块切换：滑块连续跟随手指（像素级），拖动中实时高亮当前段、字体颜色立即改变
     let segDrag = null;
-    const segIndexFromX = (clientX) => {
-      const r = seg.getBoundingClientRect();
-      const segW = (r.width - 16) / 3;   // 单段宽度（与 CSS calc 一致）
-      let idx = Math.floor((clientX - r.left - 4) / (segW + 4));
-      return Math.max(0, Math.min(2, idx));
-    };
     seg.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      segDrag = { startX: e.clientX, moved: false };
+      const step = segInd.offsetWidth + 4;          // 单段宽 + gap，与 CSS translateX(100%+4px) 一致
+      const startIdx = Math.max(0, MODE_KEYS.indexOf(mode));
+      segDrag = { startX: e.clientX, startOffset: startIdx * step, step, moved: false, idx: startIdx };
     });
     seg.addEventListener("pointermove", (e) => {
       if (!segDrag) return;
       const dx = e.clientX - segDrag.startX;
-      if (!segDrag.moved && Math.abs(dx) < 4) return; // 小于阈值视为点击
+      if (!segDrag.moved && Math.abs(dx) < 3) return; // 小于阈值视为点击
       if (!segDrag.moved) seg.classList.add("seg-dragging");
       segDrag.moved = true;
-      const idx = segIndexFromX(e.clientX);
-      const segW = seg.getBoundingClientRect().width;
-      // 按段吸附：实时移动指示器（覆盖 CSS transform）
-      segInd.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
-      seg.dataset.mode = MODE_KEYS[idx];
+      // 滑块连续跟随手指，clamp 在首段到末段之间
+      const maxOffset = 2 * segDrag.step;
+      const offset = Math.max(0, Math.min(maxOffset, segDrag.startOffset + dx));
+      segInd.style.transform = `translateX(${offset}px)`;
+      // 实时高亮当前段：改 data-mode 只切字体色（滑块位置由 inline transform 控制）
+      const idx = Math.max(0, Math.min(2, Math.round(offset / segDrag.step)));
+      if (idx !== segDrag.idx) {
+        segDrag.idx = idx;
+        seg.dataset.mode = MODE_KEYS[idx];
+        overlay.querySelectorAll(".tmcc-seg-b").forEach((b, i) => {
+          if (i === idx) b.setAttribute("data-active", "1");
+          else b.removeAttribute("data-active");
+        });
+      }
     });
     const endSegDrag = (e) => {
       if (!segDrag) return;
       if (segDrag.moved) {
         seg.classList.remove("seg-dragging");
-        const idx = segIndexFromX(e.clientX);
+        const idx = segDrag.idx;
         segInd.style.transform = ""; // 交回 CSS，平滑吸附到目标段
         setMode(MODE_KEYS[idx], false);
         // 拖动结束时若 pointerup 落在某个按钮上会顺带触发 click，抑制一次避免重复切换
@@ -1700,7 +1716,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     seg.addEventListener("pointerup", endSegDrag);
     seg.addEventListener("pointercancel", () => {
-      if (segDrag) { seg.classList.remove("seg-dragging"); segInd.style.transform = ""; seg.dataset.mode = mode; }
+      if (segDrag) {
+        seg.classList.remove("seg-dragging");
+        segInd.style.transform = "";
+        seg.dataset.mode = mode;
+        overlay.querySelectorAll(".tmcc-seg-b").forEach((b) => {
+          if (b.dataset.mode === mode) b.setAttribute("data-active", "1");
+          else b.removeAttribute("data-active");
+        });
+      }
       segDrag = null;
     });
     overlay.querySelector(".tmcc-x").addEventListener("click", () => this.closeDialog());
@@ -1767,6 +1791,43 @@ class TeslaMateChargeCostCard extends HTMLElement {
         syncSaveState();
       }
     });
+    // 延迟加载模式：先显示空壳弹窗 + loading，由 open() 拉到记录后调用 _dialogFill 填充
+    const recMsg = overlay.querySelector(".tmcc-rec-msg");
+    const fill = (fresh, count, errorMsg) => {
+      if (!this._dialog || this._dialog !== overlay) return; // 弹窗已关闭则忽略
+      // 就地更新同一数组引用，保持所有闭包（currentCharge/renderLoadMore 等）有效
+      charges.length = 0;
+      (Array.isArray(fresh) ? fresh : []).forEach((x) => charges.push(x));
+      totalCount = count || charges.length;
+      if (errorMsg || !charges.length) {
+        recCur.style.display = "none";
+        recMsg.hidden = false;
+        recMsg.innerHTML = "";
+        recMsg.textContent = errorMsg || "没有符合条件的充电记录";
+        return;
+      }
+      recMsg.hidden = true;
+      recMsg.innerHTML = "";
+      recCur.style.display = "";
+      reRenderList();
+      renderCurrent();
+      applyAmount(Number((currentCharge() || {}).cost) || 0, mode);
+      update();
+      loadTech();
+      renderMap();
+    };
+    if (paging && paging.lazyLoad) {
+      // 隐藏当前记录行，显示加载中
+      recCur.style.display = "none";
+      recMsg.hidden = false;
+      recMsg.innerHTML = '<span class="tmcc-spin"></span><span>正在加载充电记录…</span>';
+      // 保存按钮在记录加载前禁用
+      overlay.querySelector(".tmcc-save").disabled = true;
+      this._dialogFill = fill;
+      update(); // 渲染标题/金额区域骨架
+      return;
+    }
+    this._dialogFill = null;
     // 初始：总共模式，显示该记录已有费用（无则 0）
     renderCurrent();
     const first = currentCharge();
