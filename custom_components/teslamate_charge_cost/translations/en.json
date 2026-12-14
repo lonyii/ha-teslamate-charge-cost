@@ -25,5 +25,48 @@
     "abort": {
       "already_configured": "Already configured"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TeslaMate Charge Cost Options",
+        "description": "Top: connection settings. Bottom: card defaults (values set in the card YAML take precedence).",
+        "data": {
+          "api_url": "TeslaMateApi URL (optional)",
+          "api_username": "TeslaMateApi username (optional)",
+          "api_password": "TeslaMateApi password (optional)",
+          "base_url": "TeslaMate Web UI URL",
+          "username": "Web UI username",
+          "password": "Web UI password",
+          "car_id": "Car ID (default 1)",
+          "car_name": "Car name (optional, for multi-car filtering)",
+          "card_title": "Card title (default: 登记充电费用)",
+          "card_icon": "Card icon (mdi:xxx or a character, default: ￥)",
+          "card_only_zero_cost": "Only show zero-cost charges (default on)",
+          "card_entity": "Status entity (e.g. sensor.xxx, optional)",
+          "card_subtitle": "Subtitle (optional, takes precedence over status entity)",
+          "card_battery_capacity": "Battery capacity kWh (for SOC estimation, default 60)",
+          "card_map_provider": "Map provider (default: off)",
+          "card_amap_key": "AMap Web JS API key (optional)",
+          "card_amap_security": "AMap security code jsCode (optional)",
+          "card_carto_key": "CARTO API key (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Invalid URL, include http:// or https://",
+      "cannot_connect_api": "Cannot connect to TeslaMateApi",
+      "cannot_connect_web": "Cannot connect to TeslaMate Web UI",
+      "invalid_car": "Car not found or charges unreadable"
+    },
+    "selector": {
+      "card_map_provider": {
+        "options": {
+          "none": "Off",
+          "amap": "AMap (CN coordinate conversion)",
+          "carto": "CartoDB (raw coordinates)"
+        }
+      }
+    }
   }
 }

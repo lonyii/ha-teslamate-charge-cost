@@ -14,7 +14,20 @@
           "car_id": "车辆 ID（默认 1）",
           "car_name": "车辆名称（选填，多车时用于过滤）"
         }
-      },
+      }
+    },
+    "error": {
+      "invalid_url": "地址格式不正确，请填写完整 URL（含 http:// 或 https://）",
+      "cannot_connect_api": "无法连接 TeslaMateApi，请检查地址和账号",
+      "cannot_connect_web": "无法连接 TeslaMate Web UI，请检查地址和账号",
+      "invalid_car": "车辆 ID 不存在或无法读取充电记录"
+    },
+    "abort": {
+      "already_configured": "该车辆已配置"
+    }
+  },
+  "options": {
+    "step": {
       "init": {
         "title": "TeslaMate 充电费用 配置",
         "description": "上半部分是连接设置，下半部分是卡片默认配置（卡片 YAML 里写了同名项时以卡片为准）。",
@@ -33,7 +46,7 @@
           "card_entity": "状态实体（如 sensor.xxx，选填）",
           "card_subtitle": "副标题（选填，优先于状态实体）",
           "card_battery_capacity": "电池容量 kWh（无 SOC 时估算用，默认 60）",
-          "card_map_provider": "地图服务（none/amap/carto）",
+          "card_map_provider": "地图服务（默认关闭）",
           "card_amap_key": "高德 Web端 Key（选填）",
           "card_amap_security": "高德安全密钥 jsCode（选填）",
           "card_carto_key": "CARTO API Key（选填）"
@@ -46,8 +59,14 @@
       "cannot_connect_web": "无法连接 TeslaMate Web UI，请检查地址和账号",
       "invalid_car": "车辆 ID 不存在或无法读取充电记录"
     },
-    "abort": {
-      "already_configured": "该车辆已配置"
+    "selector": {
+      "card_map_provider": {
+        "options": {
+          "none": "关闭",
+          "amap": "高德地图（国内坐标转换）",
+          "carto": "CartoDB（原始坐标）"
+        }
+      }
     }
   }
 }
