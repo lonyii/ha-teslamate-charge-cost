@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.0";
+const CARD_JS_VERSION = "2.4.1";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1749,9 +1749,12 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
        action: fire-dom-event
        teslamate_charge_cost: {}
    打开的是默认登记弹窗（零费用记录列表），与点击卡片磁贴一致。 */
-(function installFireDomEventHandler() {
-  if (window.__tmccFireDomHandlerInstalled) return;
-  window.__tmccFireDomHandlerInstalled = true;
+(function installGlobalHandlers() {
+  // 每次脚本执行都先移除旧监听再注册：避免同 URL 下升级内容（浏览器缓存）或多次加载
+  // 导致防重标志残留、新监听（如 more-info 拦截）没装上的问题。
+  if (window.__tmccOnLlCustom) window.removeEventListener("ll-custom", window.__tmccOnLlCustom, true);
+  if (window.__tmccOnMoreInfo) window.removeEventListener("hass-more-info", window.__tmccOnMoreInfo, true);
+  window.__tmccFireDomHandlerInstalled = CARD_JS_VERSION;
   const openFromEvent = async (detail) => {
     const hass = document.querySelector("home-assistant") && document.querySelector("home-assistant").hass;
     if (!hass) { alert("Home Assistant 尚未就绪"); return; }
@@ -1768,18 +1771,19 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
     await card.open();
   };
   // fire-dom-event 在 HA 里发出的是 ll-custom，detail 即 action 配置对象
-  window.addEventListener("ll-custom", (e) => {
+  window.__tmccOnLlCustom = (e) => {
     const d = e.detail || {};
     if (!d.teslamate_charge_cost) return;
     e.preventDefault();
     e.stopPropagation();
     openFromEvent(d);
-  }, true);
+  };
+  window.addEventListener("ll-custom", window.__tmccOnLlCustom, true);
 
   // 本集成 sensor 带 tmcc_open_dialog 标记：点它们的“更多信息”时改为打开登记弹窗。
   // HA 的 more-info 事件（hass-more-info，bubbles+composed）在 document 根节点监听；
   // 我们在 window 的 capture 阶段拦截，抢在 HA 之前阻止事件到达根节点。
-  window.addEventListener("hass-more-info", (e) => {
+  window.__tmccOnMoreInfo = (e) => {
     const entityId = e.detail && e.detail.entityId;
     if (!entityId) return;
     const ha = document.querySelector("home-assistant");
@@ -1788,5 +1792,6 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
     e.preventDefault();
     e.stopPropagation();
     openFromEvent({});
-  }, true);
+  };
+  window.addEventListener("hass-more-info", window.__tmccOnMoreInfo, true);
 })();
