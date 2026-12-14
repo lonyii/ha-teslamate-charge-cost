@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.6";
+const CARD_JS_VERSION = "2.5.7";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -341,7 +341,9 @@ function ensureStyle() {
 .tmcc-rec.open ~ .tmcc-rec-mask{display:block}
 .tmcc-rec-list::-webkit-scrollbar{width:0;height:0}
 .tmcc-rec-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px;cursor:pointer;transition:background .12s}
-.tmcc-rec-item:hover,.tmcc-rec-item:active{background:rgba(128,128,128,.14)}
+.tmcc-rec-item:active{background:rgba(128,128,128,.14)}
+/* 仅鼠标设备用 hover；触屏上 :hover 会粘滞导致松手后高亮残留 */
+@media (hover:hover){.tmcc-rec-item:hover{background:rgba(128,128,128,.14)}}
 .tmcc-rec-item[data-active="1"]{background:rgba(74,163,224,.14)}
 .tmcc-rec-item .tmcc-rec-id{min-width:42px}
 /* 右侧总金额：垂直居中（父级 align-items:center），不换行 */
