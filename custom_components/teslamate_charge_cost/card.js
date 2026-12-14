@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.9";
+const CARD_JS_VERSION = "2.5.0";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -771,13 +771,35 @@ class TeslaMateChargeCostCard extends HTMLElement {
     }
   }
 
+  async _preloadMapModule() {
+    const provider = (this._config && this._config.map_provider) || "none";
+    let p = null;
+    try {
+      if (provider === "amap" && this._config.amap_key) {
+        p = loadAMap(this._config.amap_key, this._config.amap_security || "");
+      } else if (provider === "carto") {
+        p = loadLeaflet();
+      }
+    } catch (e) { p = null; }
+    if (!p) return;
+    // 脚本最多等 4 秒，超时/失败都不阻塞弹窗显示
+    try {
+      await Promise.race([
+        p,
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ]);
+    } catch (e) { /* 脚本加载失败也继续显示弹窗，地图区会显示提示 */ }
+  }
+
   async open() {
     if (!this._hass) {
       alert("Home Assistant 尚未就绪");
       return;
     }
     const pageSize = 20;
-    // 先弹出窗口（显示加载中），再异步拉取记录填充
+    // 先判断并预加载地图模块，脚本就绪后再显示弹窗窗体（避免弹窗内地图闪一下/延迟出现）
+    await this._preloadMapModule();
+    // 再弹出窗口（显示整页模糊 loading），最后异步拉取记录填充
     this.showDialog([], {
       pageSize,
       total: 0,
