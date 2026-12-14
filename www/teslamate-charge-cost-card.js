@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.3";
+const CARD_JS_VERSION = "2.4.4";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -345,6 +345,8 @@ function ensureStyle() {
 .tmcc-seg-ind{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 16px)/3);border-radius:7px;background:var(--primary-color);box-shadow:0 2px 6px rgba(0,0,0,.16);pointer-events:none;transition:transform .3s cubic-bezier(.34,1.2,.64,1)}
 .tmcc-seg[data-mode="per_kwh"] .tmcc-seg-ind{transform:translateX(calc(100% + 4px))}
 .tmcc-seg[data-mode="per_minute"] .tmcc-seg-ind{transform:translateX(calc(200% + 8px))}
+.tmcc-seg.seg-dragging .tmcc-seg-ind{transition:none}
+.tmcc-seg{touch-action:pan-y}
 .tmcc-seg-b{position:relative;z-index:1;padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:color .25s ease}
 .tmcc-seg-b[data-active="1"]{background:transparent;color:#fff;font-weight:600}
 .tmcc-inwrap{position:relative;display:flex;align-items:center}
@@ -1630,17 +1632,76 @@ class TeslaMateChargeCostCard extends HTMLElement {
       update();
     });
     // 切换方式：以该记录已有费用为基准反推单价，金额不跳变
+    const seg = overlay.querySelector(".tmcc-seg");
+    const segInd = seg.querySelector(".tmcc-seg-ind");
+    const MODE_KEYS = ["total", "per_kwh", "per_minute"];
+    const setMode = (newMode, dragging) => {
+      if (!MODE_KEYS.includes(newMode) || newMode === mode) {
+        // 即使 mode 未变，拖动中也可能需要回弹到原位
+        if (dragging) segInd.style.transform = "";
+        return;
+      }
+      const current = currentCharge();
+      const amt = Number(current && current.cost) || 0;
+      mode = newMode;
+      seg.dataset.mode = mode;
+      overlay.querySelectorAll(".tmcc-seg-b").forEach((b) => {
+        if (b.dataset.mode === mode) b.setAttribute("data-active", "1");
+        else b.removeAttribute("data-active");
+      });
+      // 拖动中先清掉 inline transform，让 CSS data-mode 规则接管目标位置
+      if (!dragging) segInd.style.transform = "";
+      applyAmount(amt, mode);
+      update();
+    };
+    let segSuppressClick = false;
     overlay.querySelectorAll(".tmcc-seg-b").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const current = currentCharge();
-        const amt = Number(current && current.cost) || 0;
-        mode = btn.dataset.mode;
-        overlay.querySelector(".tmcc-seg").dataset.mode = mode;
-        overlay.querySelectorAll(".tmcc-seg-b").forEach((b) => b.removeAttribute("data-active"));
-        btn.setAttribute("data-active", "1");
-        applyAmount(amt, mode);
-        update();
+        if (segSuppressClick) { segSuppressClick = false; return; }
+        setMode(btn.dataset.mode, false);
       });
+    });
+    // 拖动滑块切换：按住指示器/整条分段控件横向拖动，按位置吸附到最近段
+    let segDrag = null;
+    const segIndexFromX = (clientX) => {
+      const r = seg.getBoundingClientRect();
+      const segW = (r.width - 16) / 3;   // 单段宽度（与 CSS calc 一致）
+      let idx = Math.floor((clientX - r.left - 4) / (segW + 4));
+      return Math.max(0, Math.min(2, idx));
+    };
+    seg.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      segDrag = { startX: e.clientX, moved: false };
+    });
+    seg.addEventListener("pointermove", (e) => {
+      if (!segDrag) return;
+      const dx = e.clientX - segDrag.startX;
+      if (!segDrag.moved && Math.abs(dx) < 4) return; // 小于阈值视为点击
+      if (!segDrag.moved) seg.classList.add("seg-dragging");
+      segDrag.moved = true;
+      const idx = segIndexFromX(e.clientX);
+      const segW = seg.getBoundingClientRect().width;
+      // 按段吸附：实时移动指示器（覆盖 CSS transform）
+      segInd.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
+      seg.dataset.mode = MODE_KEYS[idx];
+    });
+    const endSegDrag = (e) => {
+      if (!segDrag) return;
+      if (segDrag.moved) {
+        seg.classList.remove("seg-dragging");
+        const idx = segIndexFromX(e.clientX);
+        segInd.style.transform = ""; // 交回 CSS，平滑吸附到目标段
+        setMode(MODE_KEYS[idx], false);
+        // 拖动结束时若 pointerup 落在某个按钮上会顺带触发 click，抑制一次避免重复切换
+        segSuppressClick = true;
+        setTimeout(() => { segSuppressClick = false; }, 0);
+      }
+      segDrag = null;
+    };
+    seg.addEventListener("pointerup", endSegDrag);
+    seg.addEventListener("pointercancel", () => {
+      if (segDrag) { seg.classList.remove("seg-dragging"); segInd.style.transform = ""; seg.dataset.mode = mode; }
+      segDrag = null;
     });
     overlay.querySelector(".tmcc-x").addEventListener("click", () => this.closeDialog());
     overlay.querySelector(".tmcc-cancel").addEventListener("click", () => this.closeDialog());
