@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.7";
+const CARD_JS_VERSION = "2.2.8";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -289,7 +289,7 @@ function ensureStyle() {
 .tmcc-map-thumb .leaflet-control-attribution,.tmcc-map-thumb .amap-logo,.tmcc-map-thumb .amap-copyright{display:none !important}
 .tmcc-map-msg{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;font-size:12px;color:var(--secondary-text-color);text-align:center;padding:12px}
 .tmcc-mapdlg{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color);animation:tmccFade .18s ease-out}
-.tmcc-mapdlg-hd{flex:none;display:flex;align-items:flex-start;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.tmcc-mapdlg-hd{flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 /* 标题行允许换行以显示长地址 */
 .tmcc-mapdlg-hd span{flex:1;min-width:0;font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .tmcc-mapdlg-x{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:inherit;font-size:20px;cursor:pointer}
@@ -1295,7 +1295,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (!coord) return;
       let dark = isDark();
       // 展开地图车标下方显示的日期时间
-      const markerTime = `${fmtDay(c.start_date)} ${fmtTime(c.start_date)}`;
+      const markerTime = `${fmtDay(c.start_date)} ${fmtTime(c.start_date)} – ${fmtTime(c.end_date)}`;
       const dlg = document.createElement("div");
       dlg.className = "tmcc-mapdlg";
       const bodyId = "tmcc-map-full-body";
