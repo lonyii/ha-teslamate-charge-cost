@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.5";
+const CARD_JS_VERSION = "2.5.6";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -812,9 +812,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
   showDialog(charges, paging) {
     this.closeDialog();
     ensureStyle();
-    // 主题判断：优先用 hass.themes.darkMode（shadow DOM 里 CSS 变量读不到，必须用这个）
+    // 主题判断：优先读全局 home-assistant.hass（临时卡片不在 HA 卡片树里，set hass 不会更新它）
     const selfHost = this;
     const isDark = () => {
+      const root = document.querySelector("home-assistant");
+      const gh = root && root.hass;
+      if (gh && gh.themes && typeof gh.themes.darkMode === "boolean") return gh.themes.darkMode;
       const h = selfHost._hass;
       if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode;
       return tmccIsDark();
@@ -1310,7 +1313,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
       thumbMap = null;
       mapThumb.innerHTML = "";
     };
-    overlay._tmccCleanup = destroyThumb;
+    let thumbThemeObs = null;
+    overlay._tmccCleanup = () => {
+      if (thumbThemeObs) { try { thumbThemeObs.disconnect(); } catch (e) {} thumbThemeObs = null; }
+      destroyThumb();
+    };
 
     // 渲染顶部缩略地图（不可交互）
     const renderMap = async (forceDark) => {
@@ -1367,6 +1374,21 @@ class TeslaMateChargeCostCard extends HTMLElement {
     // HA 主题切换时重建缩略图底图（高德夜间样式在构造时传入才生效）
     const self2 = this;
     self2._thumbThemeSync = (isDark) => { if (this._dialog) renderMap(!!isDark); };
+    // 兜底：临时卡片不在 HA 卡片树里、切换主题时收不到 set hass，
+    // 这里监听 DOM 主题属性变化，从全局 hass/DOM 读最新昼夜并重建底图。
+    try {
+      let lastDark = isDark();
+      thumbThemeObs = new MutationObserver(() => {
+        if (!this._dialog) return;
+        const now = isDark();
+        if (now !== lastDark) {
+          lastDark = now;
+          renderMap(now);
+        }
+      });
+      thumbThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      thumbThemeObs.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+    } catch (e) { /* ignore */ }
 
     // 点击地图卡片：弹出全屏可缩放、拖动地图
     mapCard.addEventListener("click", () => {
