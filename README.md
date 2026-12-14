@@ -275,9 +275,9 @@ lovelace:
 - **刷新机制**：卡片或 Service 写入费用后**立即刷新**这些 sensor；另有每 5 分钟定时轮询兜底外部改动。
 - 这些实体可直接用于 HA 的磁贴卡片、自动化触发、历史曲线等任何需要 sensor 的地方。
 
-### 点击实体卡片打开登记弹窗（当前充电 sensor）
+### 点击实体卡片打开登记弹窗
 
-HA 原生"更多信息"弹窗按 domain 硬编码，第三方集成无法接管。因此用 `tap_action: fire-dom-event` 让卡片 JS 打开完整登记弹窗：
+本集成的 5 个 sensor 都带 `tmcc_open_dialog` 标记，点击它们的"更多信息"会**直接打开完整登记弹窗**（充电记录列表 + 费用表单 + 地图），而不是 HA 默认的 sensor 详情。最简配置：
 
 ```yaml
 type: entities
@@ -285,11 +285,11 @@ entities:
   - entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
     name: 当前充电
     tap_action:
-      action: fire-dom-event
-      teslamate_charge_cost: {}
+      action: more-info
 ```
 
-- 打开的是**完整登记弹窗**（充电记录列表 + 费用表单 + 地图），与点卡片磁贴一致。
+- 对其它（非本集成）实体，可用 `tap_action: fire-dom-event` + `teslamate_charge_cost: {}` 达到同样效果。
+- 打开的是**完整登记弹窗**，与点卡片磁贴一致。
 - 点击任意实体（不局限于本集成 sensor）都可用这个方式，只要配上 `tap_action: fire-dom-event` + `teslamate_charge_cost:`。
 
 ## 七、Service 调用
