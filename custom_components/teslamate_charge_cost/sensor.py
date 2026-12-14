@@ -196,6 +196,7 @@ class CurrentChargeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity
         self._key = key
         self._attr_unique_id = f"{DOMAIN}_{prefix}_{key}"
         self._attr_name = f"{name} {prefix}"
+        self._attr_icon = "mdi:ev-station"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, prefix)},
             "name": f"TeslaMate 车辆 {entry.data.get(CONF_CAR_ID, 1)}",
@@ -216,13 +217,13 @@ class CurrentChargeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity
     def extra_state_attributes(self) -> dict:
         cur = (self.coordinator.data or {}).get(self._key) or {}
         if not cur:
-            # 未充电时也保留标记，保证“更多信息”仍能打开登记弹窗
-            return {"tmcc_open_dialog": True}
+            # 未充电时也要有 is_charging=False，供原生卡片/徽章按状态着色
+            return {"tmcc_open_dialog": True, "is_charging": False}
         battery = cur.get("battery_details") or {}
         attrs = {
             "tmcc_open_dialog": True,
             "charge_id": cur.get("charge_id"),
-            "is_charging": cur.get("is_charging"),
+            "is_charging": bool(cur.get("is_charging")),
             "address": cur.get("address"),
             "start_date": cur.get("start_date"),
             "duration_str": cur.get("duration_str"),

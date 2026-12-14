@@ -12,7 +12,7 @@
 - 提供 4 个 sensor 实体：充电费用、待登记充电数、最近一次充电量、最近一次充电时间；写费用后立即刷新，另有 5 分钟定时兜底（见[Sensor 实体](#六sensor-实体)）
 - 卡片和地图弹窗支持 ESC 键退出
 
-> 当前版本：**v2.4.1**
+> 当前版本：**v2.4.2**
 
 ---
 
@@ -306,7 +306,7 @@ lovelace:
       type: module
 ```
 
-> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.4.1`），或在手机浏览器/HA App 里清缓存后强刷。
+> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.4.2`），或在手机浏览器/HA App 里清缓存后强刷。
 
 ### 可选地图模块
 
@@ -358,6 +358,67 @@ entities:
 - 打开的是**完整登记弹窗**，与点卡片磁贴一致。
 - 点击任意实体（不局限于本集成 sensor）都可用这个方式，只要配上 `tap_action: fire-dom-event` + `teslamate_charge_cost:`。
 
+### 当前充电的状态颜色（需 card_mod）
+
+"当前充电"实体的图标固定为 `mdi:ev-station`，并带 `is_charging` 属性（充电中 `true`、未充电 `false`）。HA 原生不会给 sensor 自动上状态色，配合 [card_mod](https://github.com/thomasloven/lovelace-card-mod) 可让它**充电中绿色、未充电灰色**。
+
+entities 卡片（实体行图标着色）：
+
+```yaml
+type: entities
+entities:
+  - entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+    name: 当前充电
+    card_mod:
+      style: |
+        :host {
+          {% if state_attr(config.entity, 'is_charging') %}
+          --paper-item-icon-color: var(--state-sensor-battery-charging-on-color, #4caf50);
+          {% else %}
+          --paper-item-icon-color: #9e9e9e;
+          {% endif %}
+        }
+```
+
+tile 卡片：
+
+```yaml
+type: tile
+entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+name: 当前充电
+icon: mdi:ev-station
+card_mod:
+  style: |
+    ha-state-icon {
+      {% if state_attr(config.entity, 'is_charging') %}
+      color: #4caf50;
+      {% else %}
+      color: #9e9e9e;
+      {% endif %}
+    }
+```
+
+标头徽章（badge）：
+
+```yaml
+type: heading
+badges:
+  - type: entity
+    entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+    name: 当前充电
+    card_mod:
+      style: |
+        :host {
+          {% if state_attr(config.entity, 'is_charging') %}
+          --badge-color: #4caf50;
+          {% else %}
+          --badge-color: #9e9e9e;
+          {% endif %}
+        }
+```
+
+> 颜色值 `#4caf50`（绿）/ `#9e9e9e`（灰）可按主题调整；也可用主题变量。未安装 card_mod 时图标仍正常显示，只是不随状态变色。
+
 ## 七、Service 调用
 
 可在自动化或开发者工具 → 操作中调用：
@@ -407,7 +468,7 @@ data:
 - [ ] 开发者工具 → 操作里有 `teslamate_charge_cost.set_cost` 服务。
 - [ ] 视图里能添加 `TeslaMate Charge Cost` 卡片并正常显示磁贴。
 - [ ] 点击磁贴弹出登记窗口，能看到充电记录列表。
-- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.4.1 loaded`。
+- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.4.2 loaded`。
 
 **常见问题**：
 
@@ -462,7 +523,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.4.1 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.4.1`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.4.2 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.4.2`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ---
 
