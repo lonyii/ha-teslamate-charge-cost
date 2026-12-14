@@ -362,7 +362,9 @@ class TeslaMateClient:
         """
         charges = await self._async_api_charges() if self.api_url else await self._async_web_charges()
 
-        if self.car_name:
+        # car_name 过滤只用于 Web UI 路线（扫页面需按车名区分）；
+        # API 路线已由 car_id 精确定位车辆，且其记录不带 car_name，不能按名字过滤。
+        if self.car_name and not self.api_url:
             charges = [c for c in charges if c.get("car_name") == self.car_name]
         if only_zero_cost:
             charges = [c for c in charges if float(c.get("cost") or 0) == 0]
