@@ -66,6 +66,7 @@ async def async_setup_entry(
             ChargeValueSensor(coordinator, entry, prefix, "pending", "待登记充电数", "条", SensorStateClass.MEASUREMENT),
             ChargeValueSensor(coordinator, entry, prefix, "energy", "最近一次充电量", "kWh", SensorStateClass.MEASUREMENT),
             ChargeTimeSensor(coordinator, entry, prefix, "last_time", "最近一次充电时间"),
+            CurrentChargeSensor(coordinator, entry, prefix, "current", "当前充电"),
         ]
     )
 
@@ -104,11 +105,18 @@ class ChargeDataCoordinator(DataUpdateCoordinator[dict]):
             added = latest.get("energy_added")
             used = latest.get("energy_used")
             energy = _num(added) if added is not None else (_num(used) if used is not None else None)
+        # 当前正在充电的记录（需 TeslaMateApi；无充电中时接口非 200，返回空）
+        current = {}
+        try:
+            current = await self.client.async_current_charge()
+        except Exception:  # noqa: BLE001
+            current = {}
         return {
             "cost": _num(latest.get("cost")) if latest else 0.0,
             "pending": pending,
             "energy": energy,
             "last_time": _parse_dt(latest.get("start_date")) if latest else None,
+            "current": current,
         }
 
 
@@ -164,3 +172,55 @@ class ChargeTimeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
         if not self.coordinator.data:
             return None
         return self.coordinator.data.get(self._key)
+
+
+class CurrentChargeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
+    """Sensor for the currently active charging process (TeslaMateApi only).
+
+    State is the charging process id (charge_id); unknown when not charging.
+    Attributes carry the details so a card tap_action can open the dialog
+    targeting this exact charge.
+    """
+
+    def __init__(self, coordinator, entry, prefix, key, name) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_unique_id = f"{DOMAIN}_{prefix}_{key}"
+        self._attr_name = f"{name} {prefix}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, prefix)},
+            "name": f"TeslaMate 车辆 {entry.data.get(CONF_CAR_ID, 1)}",
+            "manufacturer": "TeslaMate",
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self):
+        cur = (self.coordinator.data or {}).get(self._key) or {}
+        cid = cur.get("charge_id")
+        return int(cid) if cid is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        cur = (self.coordinator.data or {}).get(self._key) or {}
+        if not cur:
+            return {}
+        battery = cur.get("battery_details") or {}
+        attrs = {
+            "charge_id": cur.get("charge_id"),
+            "is_charging": cur.get("is_charging"),
+            "address": cur.get("address"),
+            "start_date": cur.get("start_date"),
+            "duration_str": cur.get("duration_str"),
+            "duration_min": cur.get("duration_min"),
+            "charge_energy_added": cur.get("charge_energy_added"),
+            "cost": cur.get("cost"),
+            "outside_temp_avg": cur.get("outside_temp_avg"),
+            "odometer": cur.get("odometer"),
+            "start_battery_level": battery.get("start_battery_level"),
+            "current_battery_level": battery.get("current_battery_level"),
+        }
+        return {k: v for k, v in attrs.items() if v is not None}

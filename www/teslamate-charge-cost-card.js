@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.3.1";
+const CARD_JS_VERSION = "2.3.2";
 const DEFAULT_ICON = "￥";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -738,7 +738,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     }
   }
 
-  async open() {
+  async open(focusChargeId) {
     if (!this._hass) {
       alert("Home Assistant 尚未就绪");
       return;
@@ -763,7 +763,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       alert("没有符合条件的充电记录");
       return;
     }
-    this.showDialog(charges, { pageSize, total, onlyZeroCost: this._config.only_zero_cost !== false });
+    this.showDialog(charges, { pageSize, total, onlyZeroCost: this._config.only_zero_cost !== false, focusChargeId });
   }
 
   showDialog(charges, paging) {
@@ -898,6 +898,11 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const recCur = overlay.querySelector(".tmcc-rec-cur");
     const recList = overlay.querySelector(".tmcc-rec-list");
     let currentIndex = 0;
+    // 从外部实体卡片触发时定位到指定充电记录
+    if (paging && paging.focusChargeId != null) {
+      const fi = charges.findIndex((c) => Number(c.charge_id) === Number(paging.focusChargeId));
+      if (fi >= 0) currentIndex = fi;
+    }
     const recText = (c) => `${fmtDay(c.start_date)} ${fmtTime(c.start_date)}`;
     const recAddr = (c) => c.address || "未知地点";
     const renderCurrent = () => {
@@ -1744,21 +1749,28 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
       card.hass = hass;
     }
     const cfg = (detail && detail.teslamate_charge_cost) || {};
-    const chargeId = cfg.charge_id != null ? Number(cfg.charge_id) : null;
-    if (chargeId && Number.isFinite(chargeId)) {
-      // 指定记录：直接拉详情并打开弹窗（复用卡片的 showDialog 需要 charges 数组，走 WS 拉一条）
-      try {
-        const resp = await hass.callWS({
-          type: "teslamate_charge_cost/charges", limit: 0, offset: 0, only_zero_cost: false,
-        });
-        const all = (resp && resp.charges) || [];
-        const hit = all.find((c) => Number(c.charge_id) === chargeId);
-        if (hit) card.showDialog([hit], { pageSize: 1, total: 1, onlyZeroCost: false });
-        else card.open();
-      } catch (e) { card.open(); }
-    } else {
-      await card.open();
+    let chargeId = cfg.charge_id != null ? Number(cfg.charge_id) : null;
+    // 支持从实体读取 charge_id：把传感器（如“当前充电”）的 state 作为记录 ID
+    if (chargeId == null && cfg.entity && hass.states && hass.states[cfg.entity]) {
+      const raw = hass.states[cfg.entity].state;
+      if (raw != null && raw !== "unknown" && raw !== "unavailable" && raw !== "") chargeId = Number(raw);
     }
+    // 未指定时，默认取本集成“当前充电”传感器的 state（中文实体名会被 HA 转成拼音，
+    // 故按 friendly_name 与 unique_id 线索匹配，不依赖 entity_id 里的英文）
+    if (chargeId == null && hass.states) {
+      const cur = Object.keys(hass.states).find((id) => {
+        if (!id.startsWith("sensor.")) return false;
+        const st = hass.states[id];
+        const fn = (st.attributes && st.attributes.friendly_name) || "";
+        return (fn.includes("当前充电") && fn.includes("car")) ||
+          /dang_qian_chong_dian|current_charge/i.test(id);
+      });
+      if (cur) {
+        const raw = hass.states[cur].state;
+        if (raw != null && raw !== "unknown" && raw !== "unavailable") chargeId = Number(raw);
+      }
+    }
+    await card.open(chargeId && Number.isFinite(chargeId) ? chargeId : undefined);
   };
   // fire-dom-event 在 HA 里发出的是 ll-custom，detail 即 action 配置对象
   window.addEventListener("ll-custom", (e) => {

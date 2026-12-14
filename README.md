@@ -12,7 +12,7 @@
 - 提供 4 个 sensor 实体：充电费用、待登记充电数、最近一次充电量、最近一次充电时间；写费用后立即刷新，另有 5 分钟定时兜底（见[Sensor 实体](#六sensor-实体)）
 - 卡片和地图弹窗支持 ESC 键退出
 
-> 当前版本：**v2.3.1**
+> 当前版本：**v2.3.2**
 
 ---
 
@@ -222,7 +222,7 @@ lovelace:
       type: module
 ```
 
-> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.3.1`），或在手机浏览器/HA App 里清缓存后强刷。
+> 注册后如版本升级，URL 里的 `?v=` 不会自动变，手机端可能缓存旧 JS。遇到「改了没生效」时，手动把 URL 改成 `...card.js?v=最新版本号`（如 `?v=2.3.2`），或在手机浏览器/HA App 里清缓存后强刷。
 
 ### 可选地图模块
 
@@ -251,10 +251,31 @@ lovelace:
 | 待登记充电数 car{N} | 条 | 当前费用为 0、尚未登记的充电记录数 |
 | 最近一次充电量 car{N} | kWh | 最近一次充电的电量；填了 TeslaMateApi 用充入电量，未填用 Web UI 的合并电量 |
 | 最近一次充电时间 car{N} | 时间戳 | 最近一次充电的开始时间 |
+| 当前充电 car{N} | 充电记录 ID | 来自 TeslaMateApi `charges/current`；state 是当前充电记录 ID，未充电时为 unknown。属性含地址、电量、费用、SOC 等 |
 
 - `{N}` 为车辆 ID（默认 1），多车时各自独立。
 - **刷新机制**：卡片或 Service 写入费用后**立即刷新**这些 sensor；另有每 5 分钟定时轮询兜底外部改动。
 - 这些实体可直接用于 HA 的磁贴卡片、自动化触发、历史曲线等任何需要 sensor 的地方。
+
+### 点击实体卡片打开登记弹窗（当前充电 sensor）
+
+HA 原生"更多信息"弹窗按 domain 硬编码，第三方集成无法接管。因此用 `tap_action: fire-dom-event` 让卡片 JS 打开完整登记弹窗：
+
+```yaml
+type: entities
+entities:
+  - entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+    name: 当前充电
+    tap_action:
+      action: fire-dom-event
+      teslamate_charge_cost:
+        entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+```
+
+- 也可直接写 `charge_id: 103` 指定记录；两者都不填时默认取"当前充电"sensor 的 state。
+- 打开的是**完整登记弹窗**（充电记录列表 + 费用表单 + 地图），并自动定位/选中对应记录；找不到该记录时回退到默认列表。
+- `entity` 用该实体的 state（充电记录 ID）作为定位依据；未充电（unknown）时回退到默认列表。
+- 点击任意实体（不局限于本集成 sensor）都可用这个方式，只要配上 `tap_action: fire-dom-event` + `teslamate_charge_cost:`。
 
 ## 七、Service 调用
 
@@ -305,7 +326,7 @@ data:
 - [ ] 开发者工具 → 操作里有 `teslamate_charge_cost.set_cost` 服务。
 - [ ] 视图里能添加 `TeslaMate Charge Cost` 卡片并正常显示磁贴。
 - [ ] 点击磁贴弹出登记窗口，能看到充电记录列表。
-- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.3.1 loaded`。
+- [ ] 浏览器控制台有 `[tmcc] teslamate-charge-cost-card.js v2.3.2 loaded`。
 
 **常见问题**：
 
@@ -360,7 +381,7 @@ data:
 
 用浏览器打开 `test/index.html`，可以在没有 Home Assistant 的环境下预览弹窗、切换记录、修改计价方式和查看金额预览。页面里的充电数据全是示例，点击保存只会弹出提示，不会写任何数据。充电记录下拉在选中记录、点击/触摸选择器以外区域、或滚动弹窗内容时都会自动折叠；只想翻看记录列表时，在列表内部滚动不会折叠。展开后标题右侧还会出现「收起」按钮，点它即可强行关掉列表。
 
-如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.3.1 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.3.1`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
+如果操作表现与预期不符，通常是浏览器仍加载了旧 JS：打开浏览器控制台应能看到 `[tmcc] teslamate-charge-cost-card.js v2.3.2 loaded`，弹窗遮罩元素的 `data-version` 也应为 `2.3.2`；否则请在 HACS 升级后重启 HA，并用 Ctrl+F5（手机端清除浏览器缓存）强刷。
 
 ---
 

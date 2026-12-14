@@ -194,6 +194,24 @@ class TeslaMateClient:
             )
         return charges
 
+    async def async_current_charge(self) -> dict:
+        """Get the currently active charge from TeslaMateApi (data.charge, single object)."""
+        if not self.api_url:
+            return {}
+        url = f"{self.api_url}/api/v1/cars/{self.car_id}/charges/current"
+        try:
+            async with self.session.get(
+                url,
+                headers={"Authorization": self._api_auth},
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as resp:
+                if resp.status != 200:
+                    return {}
+                data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            return {}
+        return ((data.get("data") or {}).get("charge") or {})
+
     async def async_charge_detail(self, charge_id: int) -> dict:
         """Get power/heating stats for one charge from the detail endpoint (API only)."""
         if not self.api_url:
