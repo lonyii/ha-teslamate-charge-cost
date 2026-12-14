@@ -26,7 +26,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "2.2.13"
+CARD_VERSION = "2.3.0"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -158,9 +158,11 @@ def _get_client(hass: HomeAssistant, entry_id: str | None = None) -> TeslaMateCl
     entries = hass.data.get(DOMAIN, {})
     if entry_id and entry_id in entries:
         return entries[entry_id]
-    if not entries:
+    # 跳过 f"{entry_id}_coord" 键，只返回 TeslaMateClient
+    clients = [v for k, v in entries.items() if not k.endswith("_coord")]
+    if not clients:
         raise HomeAssistantError("TeslaMate Charge Cost 尚未配置")
-    return next(iter(entries.values()))
+    return clients[0]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
@@ -169,13 +171,17 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     client = TeslaMateClient(hass, config)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = client
 
+    # sensor 平台复用同一个 client；coordinator 由 sensor.py 创建并存到 f"{entry_id}_coord"
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+
     async def _async_update_listener(hass: HomeAssistant, entry) -> None:
         await hass.config_entries.async_reload(entry.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     async def async_set_cost(call):
-        client = _get_client(hass, call.data.get("config_entry_id"))
+        entry_id = call.data.get("config_entry_id")
+        client = _get_client(hass, entry_id)
         try:
             result = await client.async_set_cost(
                 charge_id=call.data["charge_id"],
@@ -185,6 +191,15 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
             _LOGGER.info("TeslaMate charge cost written: %s", result)
         except Exception as err:  # noqa: BLE001
             raise HomeAssistantError(f"写入 TeslaMate 充电费用失败: {err}") from err
+        # 写费用后立即刷新 sensor（不等待 5 分钟轮询）
+        coordinators = hass.data.get(DOMAIN, {})
+        targets = [entry_id] if entry_id and f"{entry_id}_coord" in coordinators else [
+            k[:-6] for k in coordinators if k.endswith("_coord")
+        ]
+        for eid in targets:
+            coord = coordinators.get(f"{eid}_coord")
+            if coord:
+                await coord.async_request_refresh()
 
     if not hass.services.has_service(DOMAIN, SERVICE_SET_COST):
         hass.services.async_register(DOMAIN, SERVICE_SET_COST, async_set_cost, schema=SERVICE_SCHEMA)
@@ -193,7 +208,10 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
-    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    if unload_ok:
+        hass.data.get(DOMAIN, {}).pop(f"{entry.entry_id}_coord", None)
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if not hass.data.get(DOMAIN) and hass.services.has_service(DOMAIN, SERVICE_SET_COST):
         hass.services.async_remove(DOMAIN, SERVICE_SET_COST)
-    return True
+    return unload_ok

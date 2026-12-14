@@ -1,0 +1,166 @@
+"""Sensor platform for TeslaMate Charge Cost.
+
+Exposes four sensors about the configured vehicle's charging records:
+- latest charge cost (CNY)
+- number of charges still pending (zero cost)
+- energy added in the latest charge (kWh)
+- start time of the latest charge (timestamp)
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import logging
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, CoordinatorEntity
+
+from .const import CONF_CAR_ID, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+UPDATE_INTERVAL = timedelta(minutes=5)
+
+
+def _parse_dt(value) -> datetime | None:
+    """Parse an ISO-8601 datetime (with Z or offset) into an aware datetime."""
+    if not value:
+        return None
+    text = str(value).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except (ValueError, TypeError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _num(value, default=0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """Set up charge-cost sensors for one config entry."""
+    client = hass.data[DOMAIN][entry.entry_id]
+    coordinator = ChargeDataCoordinator(hass, client, entry)
+    hass.data[DOMAIN][f"{entry.entry_id}_coord"] = coordinator
+
+    await coordinator.async_config_entry_first_refresh()
+
+    car_id = entry.data.get(CONF_CAR_ID, 1)
+    prefix = f"car{car_id}"
+    async_add_entities(
+        [
+            ChargeValueSensor(coordinator, entry, prefix, "cost", "充电费用", "¥", SensorStateClass.MEASUREMENT),
+            ChargeValueSensor(coordinator, entry, prefix, "pending", "待登记充电数", "条", SensorStateClass.MEASUREMENT),
+            ChargeValueSensor(coordinator, entry, prefix, "energy", "最近一次充电量", "kWh", SensorStateClass.MEASUREMENT),
+            ChargeTimeSensor(coordinator, entry, prefix, "last_time", "最近一次充电时间"),
+        ]
+    )
+
+
+class ChargeDataCoordinator(DataUpdateCoordinator[dict]):
+    """Fetch all charges and derive sensor values for one vehicle."""
+
+    def __init__(self, hass: HomeAssistant, client, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name="TeslaMate Charge Cost",
+            update_interval=UPDATE_INTERVAL,
+        )
+        self.client = client
+        self.entry = entry
+
+    async def _async_update_data(self) -> dict:
+        try:
+            resp = await self.client.async_list_charges(limit=0, only_zero_cost=False)
+        except Exception as err:  # noqa: BLE001
+            raise Exception(f"读取充电记录失败: {err}") from err
+        charges = resp.get("charges") or []
+        # 最近一次充电：按 start_date 倒序取第一条
+        latest = None
+        for c in charges:
+            if _parse_dt(c.get("start_date")) is not None:
+                if latest is None or (c.get("start_date") or "") > (latest.get("start_date") or ""):
+                    latest = c
+        if latest is None and charges:
+            latest = charges[0]
+        pending = sum(1 for c in charges if _num(c.get("cost")) == 0)
+        # Web UI-only 模式读不到 energy_added，用合并电量 energy_used 兜底
+        energy = None
+        if latest:
+            added = latest.get("energy_added")
+            used = latest.get("energy_used")
+            energy = _num(added) if added is not None else (_num(used) if used is not None else None)
+        return {
+            "cost": _num(latest.get("cost")) if latest else 0.0,
+            "pending": pending,
+            "energy": energy,
+            "last_time": _parse_dt(latest.get("start_date")) if latest else None,
+        }
+
+
+class ChargeValueSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
+    """Numeric charge sensor backed by the coordinator."""
+
+    def __init__(self, coordinator, entry, prefix, key, name, unit, state_class) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_unique_id = f"{DOMAIN}_{prefix}_{key}"
+        self._attr_name = f"{name} {prefix}"
+        self._attr_native_unit_of_measurement = unit
+        self._attr_state_class = state_class
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, prefix)},
+            "name": f"TeslaMate 车辆 {entry.data.get(CONF_CAR_ID, 1)}",
+            "manufacturer": "TeslaMate",
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self):
+        if not self.coordinator.data:
+            return None
+        return self.coordinator.data.get(self._key)
+
+
+class ChargeTimeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
+    """Latest charge start time sensor."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator, entry, prefix, key, name) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_unique_id = f"{DOMAIN}_{prefix}_{key}"
+        self._attr_name = f"{name} {prefix}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, prefix)},
+            "name": f"TeslaMate 车辆 {entry.data.get(CONF_CAR_ID, 1)}",
+            "manufacturer": "TeslaMate",
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> datetime | None:
+        if not self.coordinator.data:
+            return None
+        return self.coordinator.data.get(self._key)

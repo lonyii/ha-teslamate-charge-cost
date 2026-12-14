@@ -1,8 +1,8 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.13";
-const DEFAULT_ICON = "mdi:flash";
+const CARD_JS_VERSION = "2.3.0";
+const DEFAULT_ICON = "￥";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
 function esc(value) {
@@ -21,9 +21,12 @@ function sanitizeAmount(value) {
   return parts.join(".");
 }
 
-// 图标：优先用 HA 原生 ha-icon（支持配置任意 mdi 图标），测试页无 HA 时回退内联闪电
+// 图标：mdi:xxx 走 ha-icon；普通文本（如默认 ￥）按文本渲染；测试页无 HA 时回退内联文本/闪电
 function iconMarkup(name, slotted) {
   const icon = name || DEFAULT_ICON;
+  const isMdi = /^mdi:/i.test(icon);
+  const textMarkup = `<span class="tmcc-icon-text">${esc(icon)}</span>`;
+  if (!isMdi) return slotted ? `<span slot="icon">${textMarkup}</span>` : textMarkup;
   if (customElements.get("ha-icon")) {
     return slotted
       ? `<ha-icon slot="icon" icon="${esc(icon)}"></ha-icon>`
@@ -190,6 +193,10 @@ function ensureStyle() {
 .tmcc-tile-ic{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--primary-color);background:rgba(var(--primary-color-rgb,33,150,243),.12)}
 .tmcc-tile-ic svg{width:22px;height:22px;flex:none}
 .tmcc-tile-ic ha-icon{width:22px;height:22px;--mdc-icon-size:22px;flex:none;display:block}
+/* 文本图标（如默认 ￥）：在磁贴圆槽内居中显示 */
+.tmcc-tile-ic .tmcc-icon-text{font-size:20px;line-height:1;font-weight:600}
+/* 徽章里的文本图标：跟随原生图标尺寸 */
+.tmcc-icon-text{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .tmcc-tile-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .tmcc-tile-name{font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tmcc-tile-state{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color)}
@@ -432,6 +439,9 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    // ha-entity-picker 需要 hass 才能加载实体列表
+    const ep = this.querySelector && this.querySelector(".e-entity");
+    if (ep && ep.tagName && ep.tagName.toLowerCase() === "ha-entity-picker") ep.hass = hass;
   }
 
   _emit(patch) {
@@ -449,6 +459,7 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
   _render() {
     const c = this._config || {};
     const hasIconPicker = !!customElements.get("ha-icon-picker");
+    const hasEntityPicker = !!customElements.get("ha-entity-picker");
     this.innerHTML = `
       <div class="tmcc-ed">
         <div class="tmcc-ed-hd">
@@ -464,9 +475,9 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         <div class="tmcc-ed-r">
           <label>图标</label>
           ${hasIconPicker
-            ? `<ha-icon-picker class="e-icon" value="${esc(c.icon || DEFAULT_ICON)}"></ha-icon-picker>`
+            ? `<ha-icon-picker class="e-icon" value="${esc(c.icon || DEFAULT_ICON)}" allow-custom-value></ha-icon-picker>`
             : `<input class="e-icon" type="text" value="${esc(c.icon || DEFAULT_ICON)}" placeholder="${DEFAULT_ICON}">`}
-          <span class="hint">HA 图标名，如 mdi:flash、mdi:ev-station、mdi:battery-charging；留空默认闪电</span>
+          <span class="hint">HA 图标名（mdi:xxx）或任意字符（如 ￥）；留空默认 ￥</span>
         </div>
         <div class="tmcc-ed-r">
           <div class="tmcc-ed-check">
@@ -478,7 +489,9 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         <div class="tmcc-ed-grp">可选</div>
         <div class="tmcc-ed-r">
           <label>状态实体</label>
-          <input class="e-entity" type="text" value="${esc(c.entity || "")}" placeholder="可选，如 sensor.xxx">
+          ${hasEntityPicker
+            ? `<ha-entity-picker class="e-entity" value="${esc(c.entity || "")}" allow-custom-entity hide-clear-icon></ha-entity-picker>`
+            : `<input class="e-entity" type="text" value="${esc(c.entity || "")}" placeholder="可选，如 sensor.xxx">`}
           <span class="hint">磁贴模式下从实体读取状态文字</span>
         </div>
         <div class="tmcc-ed-r">
@@ -536,7 +549,16 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
       iconEl.addEventListener("input", (e) => this._emit({ icon: e.target.value.trim() || DEFAULT_ICON }));
     }
     if (zero) zero.addEventListener("change", (e) => this._emit({ only_zero_cost: e.target.checked }));
-    if (entity) entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
+    if (entity) {
+      if (entity.tagName && entity.tagName.toLowerCase() === "ha-entity-picker") {
+        entity.addEventListener("value-changed", (e) => {
+          const v = e.detail && e.detail.value;
+          if (v !== undefined && v !== (this._config.entity || "")) this._emit({ entity: String(v).trim() });
+        });
+      } else {
+        entity.addEventListener("input", (e) => this._emit({ entity: e.target.value.trim() }));
+      }
+    }
     if (sub) sub.addEventListener("input", (e) => this._emit({ subtitle: e.target.value }));
     if (cap) cap.addEventListener("change", (e) => this._emit({ battery_capacity: Number(e.target.value) || 60 }));
     const mapSel = this.querySelector(".e-map");
