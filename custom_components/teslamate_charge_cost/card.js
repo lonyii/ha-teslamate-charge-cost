@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.9";
+const CARD_JS_VERSION = "2.2.10";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -326,8 +326,6 @@ function ensureStyle() {
 /* 右侧总金额：垂直居中（父级 align-items:center），不换行 */
 .tmcc-rec-amount{flex:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--primary-color);text-align:right;margin-left:auto}
 .tmcc-rec-more{flex:none;text-align:center;font-size:11px;line-height:1.4;color:var(--secondary-text-color);padding:8px 4px 3px;user-select:none}
-.tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
-.tmcc-rec-item[data-active="1"] .tmcc-rec-check{opacity:1}
 .tmcc-soc{padding:8px 11px;border-radius:11px;background:var(--secondary-background-color)}
 .tmcc-soc:empty{display:none}
 .tmcc-soc-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--secondary-text-color);margin-bottom:5px}
@@ -897,8 +895,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <div class="tmcc-rec-t">${esc(recText(c))}</div>
           <div class="tmcc-rec-s">${esc(recAddr(c))}</div>
         </div>
-        ${costTxt ? `<span class="tmcc-rec-amount">${costTxt}</span>` : ""}
-        <svg class="tmcc-rec-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        ${costTxt ? `<span class="tmcc-rec-amount">${costTxt}</span>` : ""}`;
       if (index === currentIndex) item.setAttribute("data-active", "1");
       item.addEventListener("click", (e) => {
         e.stopPropagation();
