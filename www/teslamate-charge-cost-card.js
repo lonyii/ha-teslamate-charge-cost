@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.7";
+const CARD_JS_VERSION = "2.4.8";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1565,7 +1565,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const showAt = (clientX) => {
         const rect = svgEl.getBoundingClientRect();
         if (!rect.width) return;
-        const fx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        // 把 clientX 映射到绘图区（padL..W-padR），而不是整个 SVG（左侧含坐标轴数字区）
+        // 这样定位线以 x 轴数据起点为 0，不会偏到坐标轴区域
+        const scale = rect.width / W;
+        const plotLeft = rect.left + padL * scale;
+        const plotWidth = pw * scale;
+        const fx = Math.max(0, Math.min(1, (clientX - plotLeft) / plotWidth));
         const idx = nearest(fx);
         const p = pts[idx];
         const vx = xOf(p, idx).toFixed(1);
