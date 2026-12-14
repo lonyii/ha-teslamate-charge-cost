@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.3.9";
+const CARD_JS_VERSION = "2.4.0";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1774,5 +1774,19 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
     e.preventDefault();
     e.stopPropagation();
     openFromEvent(d);
+  }, true);
+
+  // 本集成 sensor 带 tmcc_open_dialog 标记：点它们的“更多信息”时改为打开登记弹窗。
+  // HA 的 more-info 事件（hass-more-info，bubbles+composed）在 document 根节点监听；
+  // 我们在 window 的 capture 阶段拦截，抢在 HA 之前阻止事件到达根节点。
+  window.addEventListener("hass-more-info", (e) => {
+    const entityId = e.detail && e.detail.entityId;
+    if (!entityId) return;
+    const ha = document.querySelector("home-assistant");
+    const st = ha && ha.hass && ha.hass.states && ha.hass.states[entityId];
+    if (!st || !(st.attributes && st.attributes.tmcc_open_dialog)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openFromEvent({});
   }, true);
 })();

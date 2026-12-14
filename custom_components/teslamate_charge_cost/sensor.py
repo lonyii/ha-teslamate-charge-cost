@@ -146,6 +146,11 @@ class ChargeValueSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
             return None
         return self.coordinator.data.get(self._key)
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        # 标记：前端点击此实体的“更多信息”时改为打开充电费用登记弹窗
+        return {"tmcc_open_dialog": True}
+
 
 class ChargeTimeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
     """Latest charge start time sensor."""
@@ -172,6 +177,10 @@ class ChargeTimeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
         if not self.coordinator.data:
             return None
         return self.coordinator.data.get(self._key)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {"tmcc_open_dialog": True}
 
 
 class CurrentChargeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity):
@@ -207,9 +216,11 @@ class CurrentChargeSensor(CoordinatorEntity[ChargeDataCoordinator], SensorEntity
     def extra_state_attributes(self) -> dict:
         cur = (self.coordinator.data or {}).get(self._key) or {}
         if not cur:
-            return {}
+            # 未充电时也保留标记，保证“更多信息”仍能打开登记弹窗
+            return {"tmcc_open_dialog": True}
         battery = cur.get("battery_details") or {}
         attrs = {
+            "tmcc_open_dialog": True,
             "charge_id": cur.get("charge_id"),
             "is_charging": cur.get("is_charging"),
             "address": cur.get("address"),
