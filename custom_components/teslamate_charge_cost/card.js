@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.3";
+const CARD_JS_VERSION = "2.5.4";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1688,45 +1688,51 @@ class TeslaMateChargeCostCard extends HTMLElement {
         setMode(btn.dataset.mode, false);
       });
     });
-    // 拖动滑块切换：滑块连续跟随手指（像素级），拖动中实时高亮当前段、字体颜色立即改变
+    // 拖动滑块切换：滑块抓住按下点跟手移动（像素级），拖动中实时高亮当前段
     let segDrag = null;
+    const segSetActive = (idx) => {
+      seg.dataset.mode = MODE_KEYS[idx];
+      overlay.querySelectorAll(".tmcc-seg-b").forEach((b, i) => {
+        if (i === idx) b.setAttribute("data-active", "1");
+        else b.removeAttribute("data-active");
+      });
+    };
     seg.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      const step = segInd.offsetWidth + 4;          // 单段宽 + gap，与 CSS translateX(100%+4px) 一致
-      const startIdx = Math.max(0, MODE_KEYS.indexOf(mode));
-      segDrag = { startX: e.clientX, startOffset: startIdx * step, step, moved: false, idx: startIdx };
+      const indW = segInd.offsetWidth;
+      const step = indW + 4;                         // 单段宽 + gap，与 CSS translateX(100%+4px) 一致
+      segDrag = { indW, step, moved: false, idx: -1 };
+      try { seg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
     seg.addEventListener("pointermove", (e) => {
       if (!segDrag) return;
-      const dx = e.clientX - segDrag.startX;
-      if (!segDrag.moved && Math.abs(dx) < 3) return; // 小于阈值视为点击
-      if (!segDrag.moved) seg.classList.add("seg-dragging");
-      segDrag.moved = true;
-      // 滑块连续跟随手指，clamp 在首段到末段之间
+      if (!segDrag.moved) segDrag.moved = true;
+      seg.classList.add("seg-dragging");
+      const r = seg.getBoundingClientRect();
+      // 滑块中心对准手指：位置 = 手指X - 控件左 - (padding 4) - 半个滑块宽
+      const localX = e.clientX - r.left - 4;
       const maxOffset = 2 * segDrag.step;
-      const offset = Math.max(0, Math.min(maxOffset, segDrag.startOffset + dx));
+      const offset = Math.max(0, Math.min(maxOffset, localX - segDrag.indW / 2));
       segInd.style.transform = `translateX(${offset}px)`;
       // 实时高亮当前段：改 data-mode 只切字体色（滑块位置由 inline transform 控制）
       const idx = Math.max(0, Math.min(2, Math.round(offset / segDrag.step)));
-      if (idx !== segDrag.idx) {
-        segDrag.idx = idx;
-        seg.dataset.mode = MODE_KEYS[idx];
-        overlay.querySelectorAll(".tmcc-seg-b").forEach((b, i) => {
-          if (i === idx) b.setAttribute("data-active", "1");
-          else b.removeAttribute("data-active");
-        });
-      }
+      if (idx !== segDrag.idx) { segDrag.idx = idx; segSetActive(idx); }
     });
     const endSegDrag = (e) => {
       if (!segDrag) return;
+      seg.classList.remove("seg-dragging");
       if (segDrag.moved) {
-        seg.classList.remove("seg-dragging");
-        const idx = segDrag.idx;
+        const idx = Math.max(0, segDrag.idx);
         segInd.style.transform = ""; // 交回 CSS，平滑吸附到目标段
         setMode(MODE_KEYS[idx], false);
-        // 拖动结束时若 pointerup 落在某个按钮上会顺带触发 click，抑制一次避免重复切换
         segSuppressClick = true;
         setTimeout(() => { segSuppressClick = false; }, 0);
+      } else {
+        // 纯点击：setPointerCapture 会让 click 落到 seg 而非按钮，这里按落点直接切换
+        const r = seg.getBoundingClientRect();
+        const localX = e.clientX - r.left - 4;
+        const idx = Math.max(0, Math.min(2, Math.floor(localX / segDrag.step)));
+        setMode(MODE_KEYS[idx], false);
       }
       segDrag = null;
     };
