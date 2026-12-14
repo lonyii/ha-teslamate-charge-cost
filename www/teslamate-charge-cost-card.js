@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.2";
+const CARD_JS_VERSION = "2.5.3";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -219,11 +219,11 @@ function ensureStyle() {
 .tmcc-x{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--secondary-text-color);font-size:18px;line-height:1}
 .tmcc-bd{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:12px 12px 14px;display:flex;flex-direction:column;gap:16px;touch-action:pan-y;overscroll-behavior:contain}
 .tmcc-bd::-webkit-scrollbar{width:0;height:0}
-/* 加载骨架：预先占据接近最终内容的高度，避免内容填充时卡片高度突变产生跳动 */
-.tmcc-bd.tmcc-skeleton .tmcc-rec{min-height:74px}
-.tmcc-bd.tmcc-skeleton #tmcc-info-card{min-height:243px}
-.tmcc-bd.tmcc-skeleton #tmcc-fee-card{min-height:162px}
-.tmcc-bd.tmcc-skeleton #tmcc-stats{min-height:70px}
+/* 加载骨架：预先占据接近最终内容的高度，避免内容填充时卡片高度突变产生跳动。
+   skeleton class 加在 overlay（rec 是 panel 子元素、其余在 bd 内，统一用 overlay 选择器） */
+.tmcc-overlay.tmcc-skeleton .tmcc-rec{min-height:75px}
+.tmcc-overlay.tmcc-skeleton #tmcc-info-card{min-height:216px}
+.tmcc-overlay.tmcc-skeleton #tmcc-fee-card{min-height:150px}
 .tmcc-card{flex:none;background:var(--card-background-color,#fff);border:1px solid var(--divider-color);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:12px}
 /* 模块标题：图标做左槽位、标题下方通栏横线（参照 TeslaMate app） */
 .tmcc-card-t{display:flex;align-items:center;gap:9px;min-height:24px;padding:0 0 9px;font-size:14px;font-weight:600;border-bottom:1px solid var(--divider-color)}
@@ -1812,7 +1812,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     const loadMask = overlay.querySelector(".tmcc-loadmask");
     const fadeOutMask = () => {
       // 内容已渲染，移除骨架高度约束，让卡片回归真实内容高度
-      bd.classList.remove("tmcc-skeleton");
+      overlay.classList.remove("tmcc-skeleton");
       if (!loadMask || loadMask.hidden || loadMask.classList.contains("fade-out")) return;
       loadMask.classList.add("fade-out");
       setTimeout(() => { if (loadMask.parentNode) loadMask.hidden = true; }, 300);
@@ -1850,7 +1850,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       if (hasMap) bd.classList.add("map-on");
       else bd.classList.remove("map-on");
       // 内容骨架占位：预占接近最终高度，避免内容填充时卡片高度突变
-      bd.classList.add("tmcc-skeleton");
+      overlay.classList.add("tmcc-skeleton");
       // 整页模糊遮罩覆盖弹窗，加载完成由 fill 淡出移除
       const mask = overlay.querySelector(".tmcc-loadmask");
       if (mask) mask.hidden = false;
