@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.0";
+const CARD_JS_VERSION = "2.5.1";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -771,35 +771,14 @@ class TeslaMateChargeCostCard extends HTMLElement {
     }
   }
 
-  async _preloadMapModule() {
-    const provider = (this._config && this._config.map_provider) || "none";
-    let p = null;
-    try {
-      if (provider === "amap" && this._config.amap_key) {
-        p = loadAMap(this._config.amap_key, this._config.amap_security || "");
-      } else if (provider === "carto") {
-        p = loadLeaflet();
-      }
-    } catch (e) { p = null; }
-    if (!p) return;
-    // 脚本最多等 4 秒，超时/失败都不阻塞弹窗显示
-    try {
-      await Promise.race([
-        p,
-        new Promise((resolve) => setTimeout(resolve, 4000)),
-      ]);
-    } catch (e) { /* 脚本加载失败也继续显示弹窗，地图区会显示提示 */ }
-  }
-
   async open() {
     if (!this._hass) {
       alert("Home Assistant 尚未就绪");
       return;
     }
     const pageSize = 20;
-    // 先判断并预加载地图模块，脚本就绪后再显示弹窗窗体（避免弹窗内地图闪一下/延迟出现）
-    await this._preloadMapModule();
-    // 再弹出窗口（显示整页模糊 loading），最后异步拉取记录填充
+    // 直接弹出窗口：窗体大小在 showDialog 里按配置预设（含地图占位），不加载地图脚本；
+    // 显示后再异步拉取记录，地图脚本在填充内容时才加载
     this.showDialog([], {
       pageSize,
       total: 0,
@@ -1857,6 +1836,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
       fadeOutMask(); // 内容就绪后淡出遮罩
     };
     if (paging && paging.lazyLoad) {
+      // 显示前先按配置确定窗体大小：有地图就预留地图占位（200px），但不加载地图脚本；
+      // 这样窗体高度从显示起就固定，加载内容后不会跳动。脚本在 fill→renderMap 时才加载。
+      const hasMap = mapProvider && mapProvider !== "none";
+      mapCard.hidden = !hasMap;
+      if (hasMap) bd.classList.add("map-on");
+      else bd.classList.remove("map-on");
       // 整页模糊遮罩覆盖弹窗，加载完成由 fill 淡出移除
       const mask = overlay.querySelector(".tmcc-loadmask");
       if (mask) mask.hidden = false;
