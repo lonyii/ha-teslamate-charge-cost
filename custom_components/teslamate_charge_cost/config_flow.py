@@ -159,7 +159,7 @@ class OptionsFlow(config_entries.OptionsFlow):
             vol.Optional(CONF_ONLY_ZERO_COST, default=values.get(CONF_ONLY_ZERO_COST, CARD_DEFAULTS[CONF_ONLY_ZERO_COST])): bool,
             vol.Optional(CONF_ENTITY, default=values.get(CONF_ENTITY, CARD_DEFAULTS[CONF_ENTITY])): str,
             vol.Optional(CONF_SUBTITLE, default=values.get(CONF_SUBTITLE, CARD_DEFAULTS[CONF_SUBTITLE])): str,
-            vol.Optional(CONF_BATTERY_CAPACITY, default=values.get(CONF_BATTERY_CAPACITY, CARD_DEFAULTS[CONF_BATTERY_CAPACITY])): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional(CONF_BATTERY_CAPACITY, default=values.get(CONF_BATTERY_CAPACITY, CARD_DEFAULTS[CONF_BATTERY_CAPACITY])): vol.All(vol.Coerce(float), vol.Range(min=0.1)),
             vol.Optional(CONF_MAP_PROVIDER, default=values.get(CONF_MAP_PROVIDER, CARD_DEFAULTS[CONF_MAP_PROVIDER])): vol.In(("none", "amap", "carto")),
             vol.Optional(CONF_AMAP_KEY, default=values.get(CONF_AMAP_KEY, CARD_DEFAULTS[CONF_AMAP_KEY])): str,
             vol.Optional(CONF_AMAP_SECURITY, default=values.get(CONF_AMAP_SECURITY, CARD_DEFAULTS[CONF_AMAP_SECURITY])): str,

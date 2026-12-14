@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.3.5";
+const CARD_JS_VERSION = "2.3.6";
 const DEFAULT_ICON = "￥";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -500,7 +500,7 @@ class TeslaMateChargeCostCardEditor extends HTMLElement {
         </div>
         <div class="tmcc-ed-r">
           <label>电池容量</label>
-          <input class="e-cap" type="number" min="1" step="1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh">
+          <input class="e-cap" type="number" min="0.1" step="0.1" value="${Number(c.battery_capacity) || 60}" placeholder="kWh">
           <span class="hint">无 SOC 数据时按此容量估算电量进度</span>
         </div>
         <div class="tmcc-ed-grp">地图（可选）</div>

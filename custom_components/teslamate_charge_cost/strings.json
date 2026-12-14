@@ -45,7 +45,7 @@
           "card_only_zero_cost": "仅显示零费用记录（默认开）",
           "card_entity": "状态实体（如 sensor.xxx，选填）",
           "card_subtitle": "副标题（选填，优先于状态实体）",
-          "card_battery_capacity": "电池容量 kWh（无 SOC 时估算用，默认 60）",
+          "card_battery_capacity": "电池容量 kWh（支持小数，无 SOC 时估算用，默认 60）",
           "card_map_provider": "地图服务（默认关闭）",
           "card_amap_key": "高德 Web端 Key（选填）",
           "card_amap_security": "高德安全密钥 jsCode（选填）",
