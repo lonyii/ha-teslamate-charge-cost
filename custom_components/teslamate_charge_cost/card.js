@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.11";
+const CARD_JS_VERSION = "2.2.12";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1104,7 +1104,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
       detail.push(stat("时间", ico.clock, `${esc(fmtTime(c.start_date))} – ${esc(fmtTime(c.end_date))}`));
       detail.push(stat("充电时长", ico.hourglass, fmtDuration(c.duration_min)));
       const detailCost = Number(c.cost);
-      detail.push(stat("总费用", ico.coin, `¥${(!Number.isNaN(detailCost) ? detailCost : 0).toFixed(2)}`));
+      detail.push(stat("费用", ico.coin, `¥${(!Number.isNaN(detailCost) ? detailCost : 0).toFixed(2)}`));
       detailEl.innerHTML = detail.join("");
 
       // SOC 进度条：只保留起止/百分比与电量区间，去掉次要说明
