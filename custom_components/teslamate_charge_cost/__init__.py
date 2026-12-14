@@ -38,7 +38,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "2.3.8"
+CARD_VERSION = "2.3.9"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -164,10 +164,14 @@ def _build_card_config(hass: HomeAssistant, entry_id: str | None = None) -> dict
         return {}
     cfg = {**entry.data, **entry.options}
     title = cfg.get(CONF_TITLE, CARD_DEFAULTS[CONF_TITLE])
+    icon = cfg.get(CONF_CARD_ICON) or CARD_DEFAULTS[CONF_CARD_ICON]
+    # 旧默认值 ￥ 自动迁移到更合适的 mdi 图标（用户显式设成 ￥ 的也会被迁移，影响很小）
+    if icon == "￥":
+        icon = CARD_DEFAULTS[CONF_CARD_ICON]
     return {
         "title": title or None,
         "name": title or None,
-        "icon": cfg.get(CONF_CARD_ICON, CARD_DEFAULTS[CONF_CARD_ICON]),
+        "icon": icon,
         "only_zero_cost": cfg.get(CONF_ONLY_ZERO_COST, CARD_DEFAULTS[CONF_ONLY_ZERO_COST]),
         "entity": cfg.get(CONF_ENTITY, CARD_DEFAULTS[CONF_ENTITY]),
         "subtitle": cfg.get(CONF_SUBTITLE, CARD_DEFAULTS[CONF_SUBTITLE]),

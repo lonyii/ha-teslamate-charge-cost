@@ -41,7 +41,7 @@
           "car_id": "车辆 ID（默认 1）",
           "car_name": "车辆名称（选填，多车时用于过滤）",
           "card_title": "卡片标题（默认“登记充电费用”）",
-          "card_icon": "卡片图标（mdi:xxx 或字符，默认 ￥）",
+          "card_icon": "卡片图标（mdi:xxx 或字符，默认 mdi:currency-cny）",
           "card_only_zero_cost": "仅显示零费用记录（默认开）",
           "card_entity": "状态实体（如 sensor.xxx，选填）",
           "card_subtitle": "副标题（选填，优先于状态实体）",

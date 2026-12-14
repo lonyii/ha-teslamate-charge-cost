@@ -41,7 +41,7 @@
           "car_id": "Car ID (default 1)",
           "car_name": "Car name (optional, for multi-car filtering)",
           "card_title": "Card title (default: 登记充电费用)",
-          "card_icon": "Card icon (mdi:xxx or a character, default: ￥)",
+          "card_icon": "Card icon (mdi:xxx or a character, default: mdi:currency-cny)",
           "card_only_zero_cost": "Only show zero-cost charges (default on)",
           "card_entity": "Status entity (e.g. sensor.xxx, optional)",
           "card_subtitle": "Subtitle (optional, takes precedence over status entity)",

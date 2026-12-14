@@ -34,7 +34,7 @@ CONF_CARTO_KEY = "card_carto_key"
 
 CARD_DEFAULTS = {
     CONF_TITLE: "",
-    CONF_CARD_ICON: "￥",
+    CONF_CARD_ICON: "mdi:currency-cny",
     CONF_ONLY_ZERO_COST: True,
     CONF_ENTITY: "",
     CONF_SUBTITLE: "",
