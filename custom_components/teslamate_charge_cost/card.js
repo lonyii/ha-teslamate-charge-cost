@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.8";
+const CARD_JS_VERSION = "2.4.9";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -314,6 +314,11 @@ function ensureStyle() {
 .tmcc-rec-msg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--secondary-text-color);font:inherit;font-size:13px;text-align:center;box-sizing:border-box}
 .tmcc-rec-msg[hidden]{display:none}
 .tmcc-rec-msg .tmcc-spin{width:15px;height:15px;border:2px solid var(--divider-color);border-top-color:var(--primary-color);border-radius:50%;animation:tmccSpin .7s linear infinite;flex:none}
+/* 整页 loading：覆盖整个弹窗面板的模糊遮罩，加载完成后淡出 */
+.tmcc-loadmask{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.28);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:var(--primary-text-color);font:inherit;font-size:14px;font-weight:600;border-radius:inherit;opacity:1;transition:opacity .28s ease;pointer-events:auto}
+.tmcc-loadmask[hidden]{display:none}
+.tmcc-loadmask.fade-out{opacity:0;pointer-events:none}
+.tmcc-loadmask .tmcc-spin-lg{width:30px;height:30px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:tmccSpin .7s linear infinite;flex:none}
 @keyframes tmccSpin{to{transform:rotate(360deg)}}
 .tmcc-rec-id{flex:none;min-width:44px;padding:4px 7px;border-radius:7px;background:rgba(74,163,224,.16);color:var(--primary-color);font-size:12px;font-weight:700;text-align:center}
 .tmcc-rec-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -899,6 +904,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
           <button class="tmcc-act tmcc-act-ghost tmcc-cancel">关闭</button>
           <button class="tmcc-act tmcc-act-primary tmcc-save" disabled>保存</button>
         </div>
+        <div class="tmcc-loadmask" hidden><span class="tmcc-spin-lg"></span><span>正在加载充电记录…</span></div>
       </div>`;
     document.body.appendChild(overlay);
     this._dialog = overlay;
@@ -1797,6 +1803,12 @@ class TeslaMateChargeCostCard extends HTMLElement {
     });
     // 延迟加载模式：先显示空壳弹窗 + loading，由 open() 拉到记录后调用 _dialogFill 填充
     const recMsg = overlay.querySelector(".tmcc-rec-msg");
+    const loadMask = overlay.querySelector(".tmcc-loadmask");
+    const fadeOutMask = () => {
+      if (!loadMask || loadMask.hidden || loadMask.classList.contains("fade-out")) return;
+      loadMask.classList.add("fade-out");
+      setTimeout(() => { if (loadMask.parentNode) loadMask.hidden = true; }, 300);
+    };
     const fill = (fresh, count, errorMsg) => {
       if (!this._dialog || this._dialog !== overlay) return; // 弹窗已关闭则忽略
       // 就地更新同一数组引用，保持所有闭包（currentCharge/renderLoadMore 等）有效
@@ -1808,6 +1820,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
         recMsg.hidden = false;
         recMsg.innerHTML = "";
         recMsg.textContent = errorMsg || "没有符合条件的充电记录";
+        fadeOutMask();
         return;
       }
       recMsg.hidden = true;
@@ -1819,12 +1832,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
       update();
       loadTech();
       renderMap();
+      fadeOutMask(); // 内容就绪后淡出遮罩
     };
     if (paging && paging.lazyLoad) {
-      // 隐藏当前记录行，显示加载中
+      // 整页模糊遮罩覆盖弹窗，加载完成由 fill 淡出移除
+      const mask = overlay.querySelector(".tmcc-loadmask");
+      if (mask) mask.hidden = false;
+      // 记录区保留空骨架（不显示行内 loading）
       recCur.style.display = "none";
-      recMsg.hidden = false;
-      recMsg.innerHTML = '<span class="tmcc-spin"></span><span>正在加载充电记录…</span>';
+      recMsg.hidden = true;
       // 保存按钮在记录加载前禁用
       overlay.querySelector(".tmcc-save").disabled = true;
       this._dialogFill = fill;
