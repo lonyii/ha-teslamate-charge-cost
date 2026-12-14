@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.4";
+const CARD_JS_VERSION = "2.5.5";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1699,9 +1699,16 @@ class TeslaMateChargeCostCard extends HTMLElement {
     };
     seg.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      const r = seg.getBoundingClientRect();
       const indW = segInd.offsetWidth;
       const step = indW + 4;                         // 单段宽 + gap，与 CSS translateX(100%+4px) 一致
-      segDrag = { indW, step, moved: false, idx: -1 };
+      // 按下瞬间就把滑块移到手指下方，做到“按哪抓哪”
+      const localX = e.clientX - r.left - 4;
+      const offset0 = Math.max(0, Math.min(2 * step, localX - indW / 2));
+      segInd.style.transform = `translateX(${offset0}px)`;
+      const idx0 = Math.max(0, Math.min(2, Math.round(offset0 / step)));
+      segDrag = { indW, step, moved: false, idx: idx0 };
+      segSetActive(idx0);
       try { seg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
     seg.addEventListener("pointermove", (e) => {
