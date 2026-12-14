@@ -16,17 +16,29 @@ from homeassistant.helpers import config_validation as cv
 
 from .client import TeslaMateClient
 from .const import (
+    CARD_DEFAULTS,
+    CONF_AMAP_KEY,
+    CONF_AMAP_SECURITY,
+    CONF_BATTERY_CAPACITY,
     CONF_CAR_ID,
+    CONF_CARD_ICON,
+    CONF_CARTO_KEY,
+    CONF_ENTITY,
+    CONF_MAP_PROVIDER,
+    CONF_ONLY_ZERO_COST,
+    CONF_SUBTITLE,
+    CONF_TITLE,
     DOMAIN,
     MODES,
     SERVICE_SET_COST,
     WS_CHARGE_DETAIL,
+    WS_CONFIG,
     WS_LIST_CHARGES,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "2.3.3"
+CARD_VERSION = "2.3.4"
 CARD_FILENAME = "teslamate-charge-cost-card.js"
 CARD_PATH = f"/local/community/ha-teslamate-charge-cost/{CARD_FILENAME}"
 CARD_RESOURCE_URL = f"{CARD_PATH}?v={CARD_VERSION}"
@@ -125,9 +137,46 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     def websocket_charge_detail(hass, connection, msg):
         hass.async_create_task(_handle_charge_detail(hass, connection, msg))
 
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): WS_CONFIG,
+            vol.Optional("config_entry_id"): str,
+        }
+    )
+    def websocket_config(hass, connection, msg):
+        connection.send_result(msg["id"], _build_card_config(hass, msg.get("config_entry_id")))
+
     websocket_api.async_register_command(hass, websocket_list_charges)
     websocket_api.async_register_command(hass, websocket_charge_detail)
+    websocket_api.async_register_command(hass, websocket_config)
     return True
+
+
+def _build_card_config(hass: HomeAssistant, entry_id: str | None = None) -> dict:
+    """Build card config from the integration options for one vehicle."""
+    entries = hass.config_entries.async_entries(DOMAIN) if hasattr(hass, "config_entries") else []
+    entry = None
+    if entry_id:
+        entry = next((e for e in entries if e.entry_id == entry_id), None)
+    if entry is None:
+        entry = next(iter(entries), None)
+    if entry is None:
+        return {}
+    cfg = {**entry.data, **entry.options}
+    title = cfg.get(CONF_TITLE, CARD_DEFAULTS[CONF_TITLE])
+    return {
+        "title": title or None,
+        "name": title or None,
+        "icon": cfg.get(CONF_CARD_ICON, CARD_DEFAULTS[CONF_CARD_ICON]),
+        "only_zero_cost": cfg.get(CONF_ONLY_ZERO_COST, CARD_DEFAULTS[CONF_ONLY_ZERO_COST]),
+        "entity": cfg.get(CONF_ENTITY, CARD_DEFAULTS[CONF_ENTITY]),
+        "subtitle": cfg.get(CONF_SUBTITLE, CARD_DEFAULTS[CONF_SUBTITLE]),
+        "battery_capacity": cfg.get(CONF_BATTERY_CAPACITY, CARD_DEFAULTS[CONF_BATTERY_CAPACITY]),
+        "map_provider": cfg.get(CONF_MAP_PROVIDER, CARD_DEFAULTS[CONF_MAP_PROVIDER]),
+        "amap_key": cfg.get(CONF_AMAP_KEY, CARD_DEFAULTS[CONF_AMAP_KEY]),
+        "amap_security": cfg.get(CONF_AMAP_SECURITY, CARD_DEFAULTS[CONF_AMAP_SECURITY]),
+        "carto_key": cfg.get(CONF_CARTO_KEY, CARD_DEFAULTS[CONF_CARTO_KEY]),
+    }
 
 
 async def _handle_charge_detail(hass, connection, msg):

@@ -10,12 +10,23 @@ from homeassistant.helpers import config_validation as cv
 
 from .client import TeslaMateClient
 from .const import (
+    CARD_DEFAULTS,
+    CONF_AMAP_KEY,
+    CONF_AMAP_SECURITY,
     CONF_API_PASSWORD,
     CONF_API_URL,
     CONF_API_USERNAME,
+    CONF_BATTERY_CAPACITY,
     CONF_BASE_URL,
     CONF_CAR_ID,
     CONF_CAR_NAME,
+    CONF_CARD_ICON,
+    CONF_CARTO_KEY,
+    CONF_ENTITY,
+    CONF_MAP_PROVIDER,
+    CONF_ONLY_ZERO_COST,
+    CONF_SUBTITLE,
+    CONF_TITLE,
     DEFAULT_CAR_ID,
     DOMAIN,
 )
@@ -133,11 +144,28 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class OptionsFlow(config_entries.OptionsFlow):
-    """Allow changing all connection settings without recreating the entry."""
+    """Allow changing connection settings and card defaults without recreating the entry."""
 
     @property
     def _current(self) -> dict:
         return {**self.config_entry.data, **self.config_entry.options}
+
+    @staticmethod
+    def _schema(values: dict) -> vol.Schema:
+        base = ConfigFlow._schema_with_defaults(values).schema
+        card = {
+            vol.Optional(CONF_TITLE, default=values.get(CONF_TITLE, CARD_DEFAULTS[CONF_TITLE])): str,
+            vol.Optional(CONF_CARD_ICON, default=values.get(CONF_CARD_ICON, CARD_DEFAULTS[CONF_CARD_ICON])): str,
+            vol.Optional(CONF_ONLY_ZERO_COST, default=values.get(CONF_ONLY_ZERO_COST, CARD_DEFAULTS[CONF_ONLY_ZERO_COST])): bool,
+            vol.Optional(CONF_ENTITY, default=values.get(CONF_ENTITY, CARD_DEFAULTS[CONF_ENTITY])): str,
+            vol.Optional(CONF_SUBTITLE, default=values.get(CONF_SUBTITLE, CARD_DEFAULTS[CONF_SUBTITLE])): str,
+            vol.Optional(CONF_BATTERY_CAPACITY, default=values.get(CONF_BATTERY_CAPACITY, CARD_DEFAULTS[CONF_BATTERY_CAPACITY])): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional(CONF_MAP_PROVIDER, default=values.get(CONF_MAP_PROVIDER, CARD_DEFAULTS[CONF_MAP_PROVIDER])): vol.In(("none", "amap", "carto")),
+            vol.Optional(CONF_AMAP_KEY, default=values.get(CONF_AMAP_KEY, CARD_DEFAULTS[CONF_AMAP_KEY])): str,
+            vol.Optional(CONF_AMAP_SECURITY, default=values.get(CONF_AMAP_SECURITY, CARD_DEFAULTS[CONF_AMAP_SECURITY])): str,
+            vol.Optional(CONF_CARTO_KEY, default=values.get(CONF_CARTO_KEY, CARD_DEFAULTS[CONF_CARTO_KEY])): str,
+        }
+        return vol.Schema({**base, **card})
 
     async def async_step_init(self, user_input=None):
         errors = {}
@@ -155,6 +183,6 @@ class OptionsFlow(config_entries.OptionsFlow):
                     return self.async_create_entry(title="", data=cleaned)
         return self.async_show_form(
             step_id="init",
-            data_schema=ConfigFlow._schema_with_defaults(self._current),
+            data_schema=self._schema(self._current),
             errors=errors,
         )

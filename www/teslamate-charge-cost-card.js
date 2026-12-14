@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.3.3";
+const CARD_JS_VERSION = "2.3.4";
 const DEFAULT_ICON = "￥";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -633,12 +633,34 @@ class TeslaMateChargeCostCard extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = config || {};
+    this._yamlConfig = { ...(config || {}) };
+    this._config = { ...this._yamlConfig };
     this.render();
+  }
+
+  // 从集成配置页拉取卡片默认值；卡片 YAML 里写了的字段优先
+  async _loadIntegrationConfig() {
+    if (!this._hass || !this._hass.callWS) return;
+    try {
+      const cfg = await this._hass.callWS({ type: "teslamate_charge_cost/config" });
+      if (!cfg || typeof cfg !== "object") return;
+      // 集成侧的空值不覆盖 YAML；YAML 显式写的值（含空字符串）始终优先
+      const defaults = {};
+      Object.keys(cfg).forEach((k) => {
+        const v = cfg[k];
+        if (v !== null && v !== undefined && v !== "") defaults[k] = v;
+      });
+      this._config = { ...defaults, ...(this._yamlConfig || {}) };
+      this.render();
+    } catch (e) { /* 集成未加载或旧版本不支持时静默忽略，沿用 YAML 配置 */ }
   }
 
   set hass(hass) {
     this._hass = hass;
+    if (hass && !this._configLoaded) {
+      this._configLoaded = true;
+      this._loadIntegrationConfig();
+    }
     // HA 主题切换时同步全屏地图昼夜（hass.themes.darkMode 是权威来源）
     if (hass && hass.themes && typeof hass.themes.darkMode === "boolean") {
       if (this._lastDarkMode !== undefined && this._lastDarkMode !== hass.themes.darkMode) {

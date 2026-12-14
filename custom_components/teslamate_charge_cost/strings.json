@@ -14,6 +14,30 @@
           "car_id": "车辆 ID（默认 1）",
           "car_name": "车辆名称（选填，多车时用于过滤）"
         }
+      },
+      "init": {
+        "title": "TeslaMate 充电费用 配置",
+        "description": "上半部分是连接设置，下半部分是卡片默认配置（卡片 YAML 里写了同名项时以卡片为准）。",
+        "data": {
+          "api_url": "TeslaMateApi 地址（选填）",
+          "api_username": "TeslaMateApi 用户名（选填）",
+          "api_password": "TeslaMateApi 密码（选填）",
+          "base_url": "TeslaMate Web UI 地址",
+          "username": "Web UI 用户名",
+          "password": "Web UI 密码",
+          "car_id": "车辆 ID（默认 1）",
+          "car_name": "车辆名称（选填，多车时用于过滤）",
+          "card_title": "卡片标题（默认“登记充电费用”）",
+          "card_icon": "卡片图标（mdi:xxx 或字符，默认 ￥）",
+          "card_only_zero_cost": "仅显示零费用记录（默认开）",
+          "card_entity": "状态实体（如 sensor.xxx，选填）",
+          "card_subtitle": "副标题（选填，优先于状态实体）",
+          "card_battery_capacity": "电池容量 kWh（无 SOC 时估算用，默认 60）",
+          "card_map_provider": "地图服务（none/amap/carto）",
+          "card_amap_key": "高德 Web端 Key（选填）",
+          "card_amap_security": "高德安全密钥 jsCode（选填）",
+          "card_carto_key": "CARTO API Key（选填）"
+        }
       }
     },
     "error": {
