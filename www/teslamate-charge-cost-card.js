@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.5";
+const CARD_JS_VERSION = "2.4.6";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -350,7 +350,6 @@ function ensureStyle() {
 .tmcc-seg[data-mode="per_kwh"] .tmcc-seg-ind{transform:translateX(calc(100% + 4px))}
 .tmcc-seg[data-mode="per_minute"] .tmcc-seg-ind{transform:translateX(calc(200% + 8px))}
 .tmcc-seg.seg-dragging .tmcc-seg-ind{transition:none}
-.tmcc-seg.seg-dragging .tmcc-seg-b{transition:none}
 .tmcc-seg{touch-action:pan-y}
 .tmcc-seg-b{position:relative;z-index:1;padding:8px 4px;border:0;border-radius:7px;background:transparent;color:var(--secondary-text-color);font:inherit;font-size:13px;cursor:pointer;transition:color .25s ease}
 .tmcc-seg-b[data-active="1"]{background:transparent;color:#fff;font-weight:600}
