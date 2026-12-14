@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.3.0";
+const CARD_JS_VERSION = "2.3.1";
 const DEFAULT_ICON = "￥";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1720,3 +1720,52 @@ class TeslaMateChargeCostCard extends HTMLElement {
 
 if (!customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, TeslaMateChargeCostCardEditor);
 if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard);
+
+/* 全局：允许在任意实体卡片上用 tap_action: fire-dom-event + teslamate_charge_cost 打开完整登记弹窗。
+   用法：
+     tap_action:
+       action: fire-dom-event
+       teslamate_charge_cost:
+         charge_id: 103        # 可选，直接定位某条充电记录
+   未指定 charge_id 时列出零费用记录（沿用卡片默认行为）。 */
+(function installFireDomEventHandler() {
+  if (window.__tmccFireDomHandlerInstalled) return;
+  window.__tmccFireDomHandlerInstalled = true;
+  const openFromEvent = async (detail) => {
+    const hass = document.querySelector("home-assistant") && document.querySelector("home-assistant").hass;
+    if (!hass) { alert("Home Assistant 尚未就绪"); return; }
+    // 优先复用页面上已有的本卡片实例（带用户配置），否则临时创建一个
+    let card = document.querySelector(TAG);
+    if (!card) {
+      card = document.createElement(TAG);
+      card.style.display = "none";
+      document.body.appendChild(card);
+      card.setConfig({ type: "custom:" + TAG, only_zero_cost: true });
+      card.hass = hass;
+    }
+    const cfg = (detail && detail.teslamate_charge_cost) || {};
+    const chargeId = cfg.charge_id != null ? Number(cfg.charge_id) : null;
+    if (chargeId && Number.isFinite(chargeId)) {
+      // 指定记录：直接拉详情并打开弹窗（复用卡片的 showDialog 需要 charges 数组，走 WS 拉一条）
+      try {
+        const resp = await hass.callWS({
+          type: "teslamate_charge_cost/charges", limit: 0, offset: 0, only_zero_cost: false,
+        });
+        const all = (resp && resp.charges) || [];
+        const hit = all.find((c) => Number(c.charge_id) === chargeId);
+        if (hit) card.showDialog([hit], { pageSize: 1, total: 1, onlyZeroCost: false });
+        else card.open();
+      } catch (e) { card.open(); }
+    } else {
+      await card.open();
+    }
+  };
+  // fire-dom-event 在 HA 里发出的是 ll-custom，detail 即 action 配置对象
+  window.addEventListener("ll-custom", (e) => {
+    const d = e.detail || {};
+    if (!d.teslamate_charge_cost) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openFromEvent(d);
+  }, true);
+})();
