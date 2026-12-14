@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.4.2";
+const CARD_JS_VERSION = "2.4.3";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1764,10 +1764,15 @@ if (!customElements.get(TAG)) customElements.define(TAG, TeslaMateChargeCostCard
       card = document.createElement(TAG);
       card.style.display = "none";
       document.body.appendChild(card);
-      card.setConfig({ type: "custom:" + TAG, only_zero_cost: true });
+      // 不写 only_zero_cost 等项，全部用集成配置作默认（YAML 只给 type）
+      card.setConfig({ type: "custom:" + TAG });
       card.hass = hass;
+      // 等集成配置拉取完成再打开，否则弹窗会用到尚未加载的默认值
+      if (card._loadIntegrationConfig) {
+        try { await card._loadIntegrationConfig(); } catch (e) { /* 忽略，继续打开 */ }
+      }
     }
-    // 直接打开默认登记弹窗（零费用记录列表），不按 charge_id 定位
+    // 按集成配置打开登记弹窗（only_zero_cost 由集成/卡片配置决定），不按 charge_id 定位
     await card.open();
   };
   // fire-dom-event 在 HA 里发出的是 ll-custom，detail 即 action 配置对象
