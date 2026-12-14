@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.12";
+const CARD_JS_VERSION = "2.2.13";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -848,6 +848,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
     document.body.appendChild(overlay);
     this._dialog = overlay;
 
+    // ESC 关闭卡片弹窗；地图弹窗打开时由它自己的 capture 监听优先处理并阻止冒泡
+    const onCardEsc = (e) => {
+      if (e.key !== "Escape" && e.key !== "Esc") return;
+      e.preventDefault();
+      this.closeDialog();
+    };
+    overlay._escHandler = onCardEsc;
+    document.addEventListener("keydown", onCardEsc);
+
     // 锁定背景页面滚动：固定 body 并记录滚动位置，避免 iOS 上 overflow:hidden 导致跳顶
     this._lockScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     this._prevBodyOverflow = document.body.style.overflow;
@@ -1312,12 +1321,22 @@ class TeslaMateChargeCostCard extends HTMLElement {
       document.body.appendChild(dlg);
       let themeObserver = null;
       const self = this;
+      let onMapEsc = null; // 提前声明，供 close 移除监听（避免暂时性死区）
       const close = () => {
+        if (onMapEsc) document.removeEventListener("keydown", onMapEsc, true);
         if (themeObserver) { try { themeObserver.disconnect(); } catch (e) {} themeObserver = null; }
         if (self._mapThemeSync) self._mapThemeSync = null;
         try { if (dlg._map) { if (dlg._map.destroy) dlg._map.destroy(); else if (window.L && dlg._map.remove) dlg._map.remove(); } } catch (e) {}
         if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
       };
+      // ESC 关闭地图弹窗（capture 阶段优先，并阻止冒泡到卡片弹窗的 ESC 处理）
+      onMapEsc = (e) => {
+        if (e.key !== "Escape" && e.key !== "Esc") return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      };
+      document.addEventListener("keydown", onMapEsc, true);
       dlg.querySelector(".tmcc-mapdlg-x").addEventListener("click", close);
       dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
       const body = dlg.querySelector("#" + bodyId);
@@ -1669,6 +1688,7 @@ class TeslaMateChargeCostCard extends HTMLElement {
     if (!dlg) return;
     this._dialog = null;
     this._thumbThemeSync = null;
+    if (dlg._escHandler) { document.removeEventListener("keydown", dlg._escHandler); dlg._escHandler = null; }
     try { if (dlg._tmccCleanup) dlg._tmccCleanup(); } catch (e) { /* ignore */ }
     if (!dlg.parentNode) return;
     dlg.classList.add("tmcc-closing");
