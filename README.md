@@ -170,6 +170,72 @@
 
 ## 五、添加卡片
 
+### 完整配置示例（可直接复制）
+
+下面是一份整合了所有用法的视图 YAML，按需删减即可。实体 ID 以车辆 1 为例（`car1`），多车时换成对应编号。
+
+```yaml
+type: vertical-stack
+cards:
+  # 1) 标头徽章：视图顶部一行小图标，点击弹出登记窗口
+  - type: heading
+    heading_style: title
+    icon: mdi:battery-clock
+    heading: 充电
+    badges:
+      - type: custom:teslamate-charge-cost-card
+        name: 充电费用                    # 徽章编辑器显示名，必填
+        title: 详情                       # 弹窗标题
+        icon: mdi:currency-usd            # 图标，默认 mdi:currency-cny
+
+  # 2) 磁贴卡片：完整字段（大部分已在集成「配置」页设过，这里可只留 type）
+  - type: custom:teslamate-charge-cost-card
+    title: 登记充电费用
+    name: 充电费用
+    icon: mdi:currency-cny
+    only_zero_cost: true                  # 只列未登记费用的充电
+    entity: sensor.teslamate_che_liang_1_chong_dian_fei_yong_car1  # 副标题显示该实体值，选填
+    subtitle: ""                          # 自定义副标题，优先于 entity
+    battery_capacity: 62.5                # kWh，仅无 SOC 时估算用，支持小数
+    map_provider: amap                    # none / amap / carto
+    amap_key: 你的高德Web端Key            # map_provider=amap 时必填
+    amap_security: 你的高德安全密钥jsCode # 同上
+    # carto_key: 你的CARTO_APIKey         # map_provider=carto 时选填
+
+  # 3) 实体卡片：点「当前充电」的更多信息直接打开登记弹窗
+  - type: entities
+    title: 充电状态
+    entities:
+      - entity: sensor.teslamate_che_liang_1_dang_qian_chong_dian_car1
+        name: 当前充电
+        tap_action:
+          action: more-info               # 本集成 sensor 会自动改成打开登记弹窗
+      - entity: sensor.teslamate_che_liang_1_dai_deng_ji_chong_dian_shu_car1
+        name: 待登记充电数
+        tap_action:
+          action: more-info
+```
+
+配套集成配置（设置 → 设备与服务 → TeslaMate 车辆 1 → 配置）：
+
+```yaml
+# 这些是集成选项页里填的值（在 UI 表单填写，不写进 YAML）
+base_url: http://localhost:4000       # TeslaMate Web UI 地址
+username: ""                          # 内网免密可留空
+password: ""                          # 内网免密可留空
+api_url: http://127.0.0.1:8080        # TeslaMateApi 地址（选填，填了才有 SOC/电量）
+api_username: ""                      # 免密留空
+api_password: ""                      # 免密留空
+car_id: 1
+car_name: ModelY                      # 多车过滤；用 API 时按 car_id 定位，此项不影响
+# 卡片默认值（也可在集成配置页设置，卡片 YAML 写的优先）
+card_icon: mdi:currency-cny
+card_battery_capacity: 62.5
+card_map_provider: amap
+```
+
+> 说明：集成是 service 类型，不产生需在 `configuration.yaml` 里写的配置项；上面第二段只是把集成选项页的字段列出来对照，**不用也不能写进 YAML**。
+
 ### 图形界面添加（推荐）
 
 1. 进入任意视图 → 编辑 → 添加卡片 → 搜索 `TeslaMate Charge Cost`。
