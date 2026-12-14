@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.2.8";
+const CARD_JS_VERSION = "2.2.9";
 const DEFAULT_ICON = "mdi:flash";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -204,7 +204,7 @@ function ensureStyle() {
 @keyframes tmccSlide{from{transform:translateY(100%)}to{transform:none}}
 .tmcc-overlay{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(3px);font-family:inherit;overscroll-behavior:contain;touch-action:none;animation:tmccFade .18s ease-out;--tmcc-num-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 /* 所有数字改用 app 截图里的圆润等宽字体（tabular figures），仅作用于数字不影响中文/字母 */
-.tmcc-panel .tmcc-stat-v,.tmcc-panel .tmcc-stat-sub,.tmcc-panel .tmcc-range-sub,.tmcc-panel .tmcc-soc-top,.tmcc-panel .tmcc-in,.tmcc-panel .tmcc-inunit,.tmcc-panel .tmcc-rec-id,.tmcc-panel .tmcc-rec-t,.tmcc-panel .tmcc-chart-info-i,.tmcc-panel .tmcc-chart svg text,.tmcc-panel .tmcc-rec-more{font-family:var(--tmcc-num-font);font-variant-numeric:tabular-nums lining-nums}
+.tmcc-panel .tmcc-stat-v,.tmcc-panel .tmcc-stat-sub,.tmcc-panel .tmcc-range-sub,.tmcc-panel .tmcc-soc-top,.tmcc-panel .tmcc-in,.tmcc-panel .tmcc-inunit,.tmcc-panel .tmcc-rec-id,.tmcc-panel .tmcc-rec-t,.tmcc-panel .tmcc-rec-amount,.tmcc-panel .tmcc-chart-info-i,.tmcc-panel .tmcc-chart svg text,.tmcc-panel .tmcc-rec-more{font-family:var(--tmcc-num-font);font-variant-numeric:tabular-nums lining-nums}
 .tmcc-overlay.tmcc-closing{animation:tmccFadeOut .15s ease-in forwards}
 .tmcc-panel{width:min(500px,100%);max-height:calc(100vh - 24px);background:var(--primary-background-color,#f2f3f5);color:var(--primary-text-color);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;animation:tmccPop .24s cubic-bezier(.2,.85,.25,1);position:relative}
 .tmcc-hd{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px;position:relative;z-index:5}
@@ -323,6 +323,8 @@ function ensureStyle() {
 .tmcc-rec-item:hover,.tmcc-rec-item:active{background:rgba(128,128,128,.14)}
 .tmcc-rec-item[data-active="1"]{background:rgba(74,163,224,.14)}
 .tmcc-rec-item .tmcc-rec-id{min-width:42px}
+/* 右侧总金额：垂直居中（父级 align-items:center），不换行 */
+.tmcc-rec-amount{flex:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--primary-color);text-align:right;margin-left:auto}
 .tmcc-rec-more{flex:none;text-align:center;font-size:11px;line-height:1.4;color:var(--secondary-text-color);padding:8px 4px 3px;user-select:none}
 .tmcc-rec-check{flex:none;width:16px;height:16px;color:var(--primary-color);opacity:0}
 .tmcc-rec-item[data-active="1"] .tmcc-rec-check{opacity:1}
@@ -887,12 +889,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
       const item = document.createElement("div");
       item.className = "tmcc-rec-item";
       item.dataset.index = String(index);
+      const costNum = Number(c.cost);
+      const costTxt = !Number.isNaN(costNum) && costNum > 0 ? `¥${costNum.toFixed(2)}` : "";
       item.innerHTML = `
         <span class="tmcc-rec-id">#${esc(c.charge_id)}</span>
         <div class="tmcc-rec-txt">
           <div class="tmcc-rec-t">${esc(recText(c))}</div>
           <div class="tmcc-rec-s">${esc(recAddr(c))}</div>
         </div>
+        ${costTxt ? `<span class="tmcc-rec-amount">${costTxt}</span>` : ""}
         <svg class="tmcc-rec-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
       if (index === currentIndex) item.setAttribute("data-active", "1");
       item.addEventListener("click", (e) => {
