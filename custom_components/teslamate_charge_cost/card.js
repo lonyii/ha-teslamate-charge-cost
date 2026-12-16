@@ -1,7 +1,7 @@
 const TAG = "teslamate-charge-cost-card";
 const EDITOR_TAG = "teslamate-charge-cost-card-editor";
 const STYLE_ID = "tmcc-global-style";
-const CARD_JS_VERSION = "2.5.7";
+const CARD_JS_VERSION = "2.5.8";
 const DEFAULT_ICON = "mdi:currency-cny";
 console.info("[tmcc] teslamate-charge-cost-card.js v" + CARD_JS_VERSION + " loaded");
 
@@ -1680,6 +1680,15 @@ class TeslaMateChargeCostCard extends HTMLElement {
     input.addEventListener("blur", () => {
       if (!input.value) input.value = "0";
       update();
+    });
+    // 仅当原金额为 0（或空）时全选，方便直接输入；已有金额保留光标位置供局部修改
+    // 延迟到下一帧：移动端触摸会把光标定位到点击处，同步 select() 可能被覆盖
+    input.addEventListener("focus", () => {
+      const cur = Number(input.value);
+      if (!Number.isNaN(cur) && cur !== 0) return;
+      requestAnimationFrame(() => {
+        if (document.activeElement === input) input.select();
+      });
     });
     // 切换方式：以该记录已有费用为基准反推单价，金额不跳变
     const seg = overlay.querySelector(".tmcc-seg");
